@@ -264,57 +264,104 @@ export async function POST(
         );
       }
 
-      const audience = body.audience || "all";
+      const audience = (body.audience || "all").trim();
       const confirmedListBroadcast = await getConfirmedAttendeesAsync(slug);
       const allRegistrations =
         confirmedListBroadcast.length > 0
           ? confirmedListBroadcast.map(confirmedAttendeeToRegistrationRecord)
           : await getRegistrationsAsync(slug);
 
-      // Filter audience
-      let recipientsList = allRegistrations.filter((r) => r.status !== "cancelled");
+      // Filter audience safely — fail-safe empty default rather than blasting all attendees
+      let recipientsList: typeof allRegistrations = [];
 
-      if (audience.startsWith("ref-")) {
-        const targetRef = audience.replace("ref-", "").trim().toUpperCase();
-        recipientsList = allRegistrations.filter((r) => r.referenceId.toUpperCase() === targetRef);
-      } else if (body.recipientRef) {
-        const targetRef = body.recipientRef.trim().toUpperCase();
-        recipientsList = allRegistrations.filter((r) => r.referenceId.toUpperCase() === targetRef);
-      } else if (body.recipientEmail) {
-        const targetEmail = body.recipientEmail.trim().toLowerCase();
-        recipientsList = allRegistrations.filter(
-          (r) => r.email.toLowerCase() === targetEmail
-        );
+      const isIndividualAudience =
+        audience.startsWith("ref-") ||
+        audience === "individual" ||
+        Boolean(body.recipientRef?.trim()) ||
+        Boolean(body.recipientEmail?.trim());
+
+      if (isIndividualAudience) {
+        const targetRef = (
+          body.recipientRef ||
+          (audience.startsWith("ref-") ? audience.slice(4) : "")
+        ).trim().toUpperCase();
+        const targetEmail = body.recipientEmail?.trim().toLowerCase();
+
+        if (!targetRef && !targetEmail) {
+          return NextResponse.json(
+            {
+              error: "INVALID_REQUEST",
+              message: "Recipient pass reference ID or email is required when targeting an individual attendee.",
+            },
+            { status: 400 }
+          );
+        }
+
+        recipientsList = allRegistrations.filter((r) => {
+          if (targetRef && r.referenceId.toUpperCase() === targetRef) return true;
+          if (targetEmail && r.email.toLowerCase() === targetEmail) return true;
+          return false;
+        });
+
+        // Fallback: If not in confirmed list array (e.g. pending/custom status), try direct reference lookup
+        if (recipientsList.length === 0 && targetRef) {
+          const directMatch = getRegistrationByReference(targetRef);
+          if (directMatch && directMatch.eventSlug === slug) {
+            recipientsList = [directMatch];
+          }
+        }
+
+        if (recipientsList.length === 0) {
+          return NextResponse.json(
+            {
+              error: "NOT_FOUND",
+              message: `No attendee found matching reference "${targetRef || targetEmail}".`,
+            },
+            { status: 404 }
+          );
+        }
+      } else if (audience === "all") {
+        recipientsList = allRegistrations.filter((r) => r.status !== "cancelled");
       } else if (audience === "year-1" || audience === "1st-year") {
-        recipientsList = recipientsList.filter(
-          (r) => r.yearOfStudy === "1st Year" || r.yearOfStudy?.includes("1")
-        );
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => r.yearOfStudy === "1st Year" || r.yearOfStudy?.includes("1"));
       } else if (audience === "year-2" || audience === "2nd-year") {
-        recipientsList = recipientsList.filter(
-          (r) => r.yearOfStudy === "2nd Year" || r.yearOfStudy?.includes("2")
-        );
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => r.yearOfStudy === "2nd Year" || r.yearOfStudy?.includes("2"));
       } else if (audience === "year-3" || audience === "3rd-year") {
-        recipientsList = recipientsList.filter(
-          (r) => r.yearOfStudy === "3rd Year" || r.yearOfStudy?.includes("3")
-        );
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => r.yearOfStudy === "3rd Year" || r.yearOfStudy?.includes("3"));
       } else if (audience === "year-4" || audience === "4th-year") {
-        recipientsList = recipientsList.filter(
-          (r) => r.yearOfStudy === "4th Year" || r.yearOfStudy?.includes("4")
-        );
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => r.yearOfStudy === "4th Year" || r.yearOfStudy?.includes("4"));
       } else if (audience.startsWith("day-")) {
         const dayNum = parseInt(audience.replace("day-", ""), 10);
-        recipientsList = recipientsList.filter(
-          (r) => r.checkedInDays?.includes(dayNum) || (dayNum === 1 && r.checkedIn)
-        );
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => r.checkedInDays?.includes(dayNum) || (dayNum === 1 && r.checkedIn));
       } else if (audience === "absent") {
-        recipientsList = recipientsList.filter(
-          (r) => !r.checkedIn && (!r.checkedInDays || r.checkedInDays.length === 0)
-        );
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => !r.checkedIn && (!r.checkedInDays || r.checkedInDays.length === 0));
       } else if (audience === "track" && body.track && body.track !== "all") {
-        recipientsList = recipientsList.filter((r) => r.track === body.track);
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => r.track === body.track);
       } else if (audience === "all-days") {
-        recipientsList = recipientsList.filter(
-          (r) => (r.checkedInDays?.length || 0) >= 4
+        recipientsList = allRegistrations
+          .filter((r) => r.status !== "cancelled")
+          .filter((r) => (r.checkedInDays?.length || 0) >= 4);
+      } else {
+        return NextResponse.json(
+          {
+            error: "INVALID_REQUEST",
+            message: `Unrecognized audience filter: "${audience}". Broadcast aborted to prevent unintended recipients.`,
+          },
+          { status: 400 }
         );
       }
 
@@ -466,11 +513,23 @@ export async function POST(
         details: {
           subject,
           type: "announcement",
+          audience,
+          targetRef: isIndividualAudience ? recipientsList[0]?.referenceId : undefined,
+          targetEmail: isIndividualAudience ? recipientsList[0]?.email : undefined,
           recipientCount: recipientsList.length,
           simulated: isSimulated,
           status: logRecord.status,
         },
       });
+
+      const successMessage =
+        isIndividualAudience && recipientsList.length === 1
+          ? `Successfully emailed ${recipientsList[0].fullName} (${recipientsList[0].email})${
+              body.revokePasses ? " (pass cancelled & seat freed)" : ""
+            }${isSimulated ? " (Simulated Mode)" : ""}!`
+          : `Successfully broadcasted to ${recipientsList.length} attendees${
+              body.revokePasses ? ` (${recipientsList.length} passes cancelled & seats freed)` : ""
+            }${isSimulated ? " (Simulated Mode)" : ""}!`;
 
       return NextResponse.json({
         success: true,
@@ -478,9 +537,7 @@ export async function POST(
         revokedCount: body.revokePasses ? recipientsList.length : 0,
         revokedReferenceIds: body.revokePasses ? recipientsList.map((r) => r.referenceId) : [],
         simulated: isSimulated,
-        message: `Successfully broadcasted to ${recipientsList.length} attendees${
-          body.revokePasses ? ` (${recipientsList.length} passes cancelled & seats freed)` : ""
-        }${isSimulated ? " (Simulated Mode)" : ""}!`,
+        message: successMessage,
       });
     }
 

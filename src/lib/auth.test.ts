@@ -456,6 +456,118 @@ describe("Admin Authentication Layer", () => {
       expect(masterBroadcastRes.status).toBe(200);
     });
 
+    it("targets individual recipient correctly in broadcast without emailing entire cohort", async () => {
+      const masterToken = await createAdminSessionToken("admin");
+
+      // 1. Broadcast targeting an individual via audience: 'ref-G-2026-ZTH-001'
+      const refBroadcastRes = await emailPost(
+        new Request("http://localhost/api/events/dev-to-cloud/email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            cookie: `${ADMIN_COOKIE_NAME}=${encodeURIComponent(masterToken)}`,
+          },
+          body: JSON.stringify({
+            action: "broadcast",
+            subject: "Single Attendee Test",
+            message: "Only you should receive this.",
+            audience: "ref-G-2026-ZTH-001",
+          }),
+        }),
+        { params: Promise.resolve({ slug: "dev-to-cloud" }) }
+      );
+      expect(refBroadcastRes.status).toBe(200);
+      const refData = await refBroadcastRes.json();
+      expect(refData.count).toBe(1);
+      expect(refData.message).toContain("Successfully emailed Aaron Famy");
+
+      // 2. Broadcast targeting an individual via audience: 'individual' + recipientRef
+      const individualBroadcastRes = await emailPost(
+        new Request("http://localhost/api/events/dev-to-cloud/email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            cookie: `${ADMIN_COOKIE_NAME}=${encodeURIComponent(masterToken)}`,
+          },
+          body: JSON.stringify({
+            action: "broadcast",
+            subject: "Individual Pick Test",
+            message: "Testing single recipient payload format.",
+            audience: "individual",
+            recipientRef: "G-2026-ZTH-001",
+          }),
+        }),
+        { params: Promise.resolve({ slug: "dev-to-cloud" }) }
+      );
+      expect(individualBroadcastRes.status).toBe(200);
+      const indData = await individualBroadcastRes.json();
+      expect(indData.count).toBe(1);
+
+      // 3. Broadcast targeting an individual via audience: 'individual' + recipientEmail
+      const emailBroadcastRes = await emailPost(
+        new Request("http://localhost/api/events/dev-to-cloud/email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            cookie: `${ADMIN_COOKIE_NAME}=${encodeURIComponent(masterToken)}`,
+          },
+          body: JSON.stringify({
+            action: "broadcast",
+            subject: "Individual Email Test",
+            message: "Testing single recipient by email.",
+            audience: "individual",
+            recipientEmail: "aaronfamy6@gmail.com",
+          }),
+        }),
+        { params: Promise.resolve({ slug: "dev-to-cloud" }) }
+      );
+      expect(emailBroadcastRes.status).toBe(200);
+      const emailData = await emailBroadcastRes.json();
+      expect(emailData.count).toBe(1);
+
+      // 4. Fail-safe: audience: 'individual' without recipientRef or recipientEmail MUST FAIL
+      const missingRefRes = await emailPost(
+        new Request("http://localhost/api/events/dev-to-cloud/email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            cookie: `${ADMIN_COOKIE_NAME}=${encodeURIComponent(masterToken)}`,
+          },
+          body: JSON.stringify({
+            action: "broadcast",
+            subject: "Should Not Send To All",
+            message: "This must never go to all.",
+            audience: "individual",
+          }),
+        }),
+        { params: Promise.resolve({ slug: "dev-to-cloud" }) }
+      );
+      expect(missingRefRes.status).toBe(400);
+      const missingRefData = await missingRefRes.json();
+      expect(missingRefData.error).toBe("INVALID_REQUEST");
+
+      // 5. Fail-safe: unrecognized audience filter MUST FAIL and not fall back to all
+      const unknownAudienceRes = await emailPost(
+        new Request("http://localhost/api/events/dev-to-cloud/email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            cookie: `${ADMIN_COOKIE_NAME}=${encodeURIComponent(masterToken)}`,
+          },
+          body: JSON.stringify({
+            action: "broadcast",
+            subject: "Invalid Audience",
+            message: "Testing unknown audience rejection.",
+            audience: "unknown_cohort_filter",
+          }),
+        }),
+        { params: Promise.resolve({ slug: "dev-to-cloud" }) }
+      );
+      expect(unknownAudienceRes.status).toBe(400);
+      const unknownData = await unknownAudienceRes.json();
+      expect(unknownData.error).toBe("INVALID_REQUEST");
+    });
+
     it("restricts speaker confirmation emails to Master Admin and validates inputs", async () => {
       const coreToken = await createAdminSessionToken("core");
       const masterToken = await createAdminSessionToken("admin");

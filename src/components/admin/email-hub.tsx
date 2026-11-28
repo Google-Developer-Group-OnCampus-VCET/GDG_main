@@ -175,6 +175,7 @@ export function EmailHub({
   // Broadcast state
   const [audience, setAudience] = useState("all");
   const [selectedIndividual, setSelectedIndividual] = useState<RegistrationRecord | null>(null);
+  const [individualSearchQuery, setIndividualSearchQuery] = useState("");
   const [subject, setSubject] = useState(EMAIL_TEMPLATES[0].subject);
   const [message, setMessage] = useState(EMAIL_TEMPLATES[0].message);
   const [ctaText, setCtaText] = useState(EMAIL_TEMPLATES[0].ctaText);
@@ -322,10 +323,15 @@ export function EmailHub({
     return registrations.filter((r) => {
       if (r.status === "cancelled" && !revokePasses) return false;
       if (audience.startsWith("ref-")) {
-        return r.referenceId === audience.replace("ref-", "");
+        const targetRef = audience.slice(4).trim().toUpperCase();
+        return r.referenceId.trim().toUpperCase() === targetRef;
       }
-      if (audience === "individual" && selectedIndividual) {
-        return r.referenceId === selectedIndividual.referenceId;
+      if (audience === "individual") {
+        if (!selectedIndividual) return false;
+        return (
+          r.referenceId.trim().toUpperCase() ===
+          selectedIndividual.referenceId.trim().toUpperCase()
+        );
       }
       if (audience === "all") return true;
       if (audience === "year-1" || audience === "1st-year") {
@@ -350,7 +356,7 @@ export function EmailHub({
       if (audience === "all-days") {
         return (r.checkedInDays?.length || 0) >= 4;
       }
-      return true;
+      return false; // Fail-safe: do not default to all recipients
     });
   }, [registrations, audience, selectedIndividual, revokePasses]);
 
@@ -420,7 +426,10 @@ export function EmailHub({
       setCtaUrl(tmpl.ctaUrl);
 
       if (tmpl.name.includes("1st Year")) {
-        setAudience("year-1");
+        // Only switch audience if not currently targeting a specific individual
+        if (!selectedIndividual && !audience.startsWith("ref-") && audience !== "individual") {
+          setAudience("year-1");
+        }
         setIncludePassLink(false);
         setRevokePasses(true);
       }
@@ -434,9 +443,31 @@ export function EmailHub({
       return;
     }
 
+    const isIndividual = audience === "individual" || audience.startsWith("ref-");
+    if (isIndividual && !selectedIndividual && !audience.startsWith("ref-")) {
+      alert("Please search and select an individual recipient before broadcasting.");
+      return;
+    }
+
+    const targetRecipient = selectedIndividual || (
+      audience.startsWith("ref-")
+        ? registrations.find(
+            (r) =>
+              r.referenceId.trim().toUpperCase() ===
+              audience.slice(4).trim().toUpperCase()
+          )
+        : null
+    );
+
+    const effectiveAudience = targetRecipient
+      ? `ref-${targetRecipient.referenceId}`
+      : audience;
+
     const confirmMessage = revokePasses
       ? `⚠️ CAUTION: Pass Revocation & Seat Release Active!\n\nAre you sure you want to broadcast this update to ${targetCount} recipients?\n\nThis will permanently CANCEL their passes in the database, synchronize the Firestore counter, and instantly release their seats for other students.`
-      : `Are you sure you want to broadcast this announcement to ${targetCount} recipients?`;
+      : targetRecipient
+        ? `Are you sure you want to send this announcement to ${targetRecipient.fullName} (${targetRecipient.email})?`
+        : `Are you sure you want to broadcast this announcement to ${targetCount} recipients?`;
 
     if (!confirm(confirmMessage)) {
       return;
@@ -453,7 +484,9 @@ export function EmailHub({
           action: "broadcast",
           subject: subject.trim(),
           message: message.trim(),
-          audience,
+          audience: effectiveAudience,
+          recipientRef: targetRecipient?.referenceId,
+          recipientEmail: targetRecipient?.email,
           includePassLink,
           attachPassPdf,
           revokePasses,
@@ -875,17 +908,33 @@ export function EmailHub({
                 </label>
                 <div className="flex items-center gap-2">
                   <select
-                    value={audience}
-                    onChange={(e) => setAudience(e.target.value)}
+                    value={
+                      audience.startsWith("ref-")
+                        ? audience
+                        : audience === "individual"
+                        ? "individual"
+                        : audience
+                    }
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setAudience(next);
+                      if (next !== "individual" && !next.startsWith("ref-")) {
+                        setSelectedIndividual(null);
+                        setIndividualSearchQuery("");
+                      }
+                    }}
                     className="flex-1 h-11 px-3.5 rounded-xl border border-border bg-slate-50/50 text-base sm:text-sm text-foreground focus:bg-white focus:outline-hidden"
                   >
                     <optgroup label="Entire Cohort">
-                      <option value="all">All Confirmed Attendees ({registrations.filter(r => r.status !== 'cancelled').length})</option>
+                      <option value="all">
+                        All Confirmed Attendees (
+                        {registrations.filter((r) => r.status !== "cancelled").length})
+                      </option>
                     </optgroup>
                     <optgroup label="Single Individual">
                       {selectedIndividual ? (
                         <option value={`ref-${selectedIndividual.referenceId}`}>
-                          Selected: {selectedIndividual.fullName} ({selectedIndividual.email})
+                          Targeting: {selectedIndividual.fullName} ({selectedIndividual.email})
                         </option>
                       ) : null}
                       <option value="individual">Search &amp; Pick Individual Attendee…</option>
@@ -905,51 +954,147 @@ export function EmailHub({
                       <option value="absent">Pending Check-in (Absent So Far)</option>
                     </optgroup>
                   </select>
-                  <span className="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold shrink-0">
-                    {targetCount} Recipients
+                  <span
+                    className={`px-3 py-2 rounded-xl text-xs font-bold shrink-0 ${
+                      targetCount === 1
+                        ? "bg-blue-100 text-blue-800"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {targetCount} {targetCount === 1 ? "Recipient" : "Recipients"}
                   </span>
                 </div>
 
-                {audience === "individual" ? (
-                  <div className="mt-2 p-3 bg-surface-container-low rounded-xl border border-border flex flex-col gap-2">
-                    <span className="text-xs font-semibold text-foreground">
-                      Search attendee by name, email, or pass ID:
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="Type name, email, or pass ref to select..."
-                      onChange={(e) => {
-                        const q = e.target.value.toLowerCase().trim();
-                        if (!q) return;
-                        const match = registrations.find(
-                          (r) =>
-                            r.fullName.toLowerCase().includes(q) ||
-                            r.email.toLowerCase().includes(q) ||
-                            r.referenceId.toLowerCase().includes(q)
-                        );
-                        if (match) {
-                          setSelectedIndividual(match);
-                        }
-                      }}
-                      className="h-10 px-3 rounded-lg border border-border bg-white text-xs text-foreground focus:outline-hidden"
-                    />
+                {/* Individual Attendee Picker Interface */}
+                {audience === "individual" || audience.startsWith("ref-") ? (
+                  <div className="mt-2 p-3 bg-surface-container-low rounded-xl border border-border flex flex-col gap-2.5">
                     {selectedIndividual ? (
-                      <div className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900">
-                        <div>
-                          <span>Targeting: <strong>{selectedIndividual.fullName}</strong> ({selectedIndividual.email})</span>
-                          <span className="ml-2 px-1.5 py-0.5 rounded-md bg-blue-100 text-blue-800 font-mono text-[10px]">
-                            {selectedIndividual.yearOfStudy} &bull; {selectedIndividual.department}
-                          </span>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950">
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-xs text-blue-900">
+                              Targeting Single Recipient:
+                            </span>
+                            <span className="font-mono text-xs font-bold text-primary bg-white px-2 py-0.5 rounded-md border border-blue-200">
+                              #{selectedIndividual.referenceId}
+                            </span>
+                          </div>
+                          <div className="text-xs">
+                            <strong>{selectedIndividual.fullName}</strong> &bull; {selectedIndividual.email}
+                          </div>
+                          <div className="text-[11px] text-blue-700">
+                            {selectedIndividual.department || "VCET"} &bull;{" "}
+                            {selectedIndividual.yearOfStudy || "General Attendee"}
+                          </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedIndividual(null)}
-                          className="text-xs font-bold text-blue-700 hover:underline"
-                        >
-                          Clear
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedIndividual(null);
+                              setAudience("individual");
+                              setIndividualSearchQuery("");
+                            }}
+                            className="px-2.5 py-1 text-xs font-bold rounded-lg border border-blue-300 bg-white text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
+                          >
+                            Change Attendee
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedIndividual(null);
+                              setAudience("all");
+                              setIndividualSearchQuery("");
+                            }}
+                            className="px-2.5 py-1 text-xs font-bold rounded-lg border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                          >
+                            Clear &amp; Target All
+                          </button>
+                        </div>
                       </div>
-                    ) : null}
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-foreground">
+                            Search attendee to target for this email:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAudience("all");
+                              setIndividualSearchQuery("");
+                            }}
+                            className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                          >
+                            Cancel (Target Entire Cohort)
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={individualSearchQuery}
+                          onChange={(e) => setIndividualSearchQuery(e.target.value)}
+                          placeholder="Type name, email, or pass reference ID..."
+                          autoFocus
+                          className="h-10 px-3 rounded-lg border border-border bg-white text-xs text-foreground focus:outline-hidden"
+                        />
+                        {individualSearchQuery.trim() !== "" ? (
+                          <div className="max-h-52 overflow-y-auto rounded-lg border border-border bg-white divide-y divide-border">
+                            {registrations
+                              .filter((r) => {
+                                const q = individualSearchQuery.toLowerCase().trim();
+                                return (
+                                  r.fullName.toLowerCase().includes(q) ||
+                                  r.email.toLowerCase().includes(q) ||
+                                  r.referenceId.toLowerCase().includes(q)
+                                );
+                              })
+                              .slice(0, 6)
+                              .map((match) => (
+                                <button
+                                  key={match.referenceId}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedIndividual(match);
+                                    setAudience(`ref-${match.referenceId}`);
+                                    setIndividualSearchQuery("");
+                                  }}
+                                  className="w-full text-left p-2.5 hover:bg-blue-50/60 flex items-center justify-between gap-3 text-xs transition-colors cursor-pointer"
+                                >
+                                  <div>
+                                    <div className="font-bold text-foreground">
+                                      {match.fullName}
+                                    </div>
+                                    <div className="text-[11px] text-foreground-muted font-mono">
+                                      {match.email} &bull; #{match.referenceId}
+                                    </div>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                                      {match.yearOfStudy || "Attendee"}
+                                    </span>
+                                  </div>
+                                </button>
+                              ))}
+                            {registrations.filter((r) => {
+                              const q = individualSearchQuery.toLowerCase().trim();
+                              return (
+                                r.fullName.toLowerCase().includes(q) ||
+                                r.email.toLowerCase().includes(q) ||
+                                r.referenceId.toLowerCase().includes(q)
+                              );
+                            }).length === 0 ? (
+                              <div className="p-3 text-center text-xs text-foreground-muted">
+                                No attendees found matching &quot;{individualSearchQuery}&quot;
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-foreground-muted">
+                            Start typing the attendee&apos;s name, college email, or reference number to select them.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 ) : null}
               </div>
@@ -1042,7 +1187,11 @@ export function EmailHub({
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={sendingBroadcast || targetCount === 0}
+                  disabled={
+                    sendingBroadcast ||
+                    targetCount === 0 ||
+                    ((audience === "individual" || audience.startsWith("ref-")) && !selectedIndividual && targetCount === 0)
+                  }
                   className="w-full sm:w-auto h-12 px-6 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-hover active:scale-95 transition-all disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -1052,6 +1201,10 @@ export function EmailHub({
                   <span>
                     {sendingBroadcast
                       ? "Dispatching Emails..."
+                      : (audience === "individual" || audience.startsWith("ref-")) && targetCount === 0
+                      ? "Select an Attendee to Send"
+                      : targetCount === 1
+                      ? "Send Email to 1 Attendee"
                       : `Send Broadcast to ${targetCount} Attendees`}
                   </span>
                 </button>
@@ -1187,13 +1340,18 @@ export function EmailHub({
                 </select>
 
                 {isRecipientFiltered && (
-                  <button
-                    type="button"
-                    onClick={resetRecipientFilters}
-                    className="h-9 px-3 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    Reset
-                  </button>
+                  <>
+                    <span className="text-[11px] text-amber-700 font-medium bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                      Preview filtered ({filteredRecipients.length} shown). Broadcast targets {targetCount} {targetCount === 1 ? "recipient" : "recipients"} from Target Audience above.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetRecipientFilters}
+                      className="h-9 px-3 rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -1278,19 +1436,35 @@ export function EmailHub({
                           )}
                         </td>
                         <td className="py-2.5 px-3">
-                          {revokePasses && rec.status !== "cancelled" ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-1 rounded-lg border border-rose-200">
-                              <span>❌</span> Cancel Pass &amp; Release Seat
-                            </span>
-                          ) : rec.status === "cancelled" ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 bg-slate-100 px-2 py-1 rounded-lg">
-                              <span>ℹ️</span> Already Cancelled
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
-                              <span>📩</span> Deliver Broadcast
-                            </span>
-                          )}
+                          <div className="flex items-center justify-between gap-2">
+                            {revokePasses && rec.status !== "cancelled" ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-1 rounded-lg border border-rose-200">
+                                <span>❌</span> Cancel Pass &amp; Release Seat
+                              </span>
+                            ) : rec.status === "cancelled" ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 bg-slate-100 px-2 py-1 rounded-lg">
+                                <span>ℹ️</span> Already Cancelled
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
+                                <span>📩</span> Deliver Broadcast
+                              </span>
+                            )}
+                            {audience !== `ref-${rec.referenceId}` ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedIndividual(rec);
+                                  setAudience(`ref-${rec.referenceId}`);
+                                  window.scrollTo({ top: 350, behavior: "smooth" });
+                                }}
+                                className="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+                                title={`Target only ${rec.fullName} for email dispatch`}
+                              >
+                                Target Only
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     ))
