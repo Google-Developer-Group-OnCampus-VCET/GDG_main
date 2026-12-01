@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { GdgLogo } from "@/components/gdg-logo";
 import {
   AiPromptCard,
@@ -44,7 +43,6 @@ export function ParticipantPortalApp({
   handbook,
   evaluation,
 }: ParticipantPortalAppProps) {
-  const router = useRouter();
   const [route, setRoute] = useState<ActiveRoute>({ kind: "module", slug: "welcome" });
   const [progress, setProgress] = useState<StoredProgress>(DEFAULT_PROGRESS);
   const [hydrated, setHydrated] = useState(false);
@@ -54,7 +52,6 @@ export function ParticipantPortalApp({
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSectionId, setActiveSectionId] = useState<string>("");
   const [confirmReset, setConfirmReset] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
 
   // Troubleshooting filters
   const [tsQuery, setTsQuery] = useState("");
@@ -222,16 +219,6 @@ export function ParticipantPortalApp({
       }
       return next;
     });
-  }
-
-  async function handleSignOut() {
-    setLoggingOut(true);
-    try {
-      await fetch("/api/zero-to-hero/auth/logout", { method: "POST" });
-      router.refresh();
-    } finally {
-      setLoggingOut(false);
-    }
   }
 
   const resumeSlug = useMemo(() => {
@@ -617,17 +604,8 @@ export function ParticipantPortalApp({
 
             <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Verified Participant · {overallPercent}%
+              Open Handbook · {overallPercent}%
             </span>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={loggingOut}
-              className="h-9 px-3 rounded-xl border border-[var(--z2h-border)] text-xs font-semibold text-[var(--z2h-fg-muted)] hover:text-rose-600 hover:border-rose-300 transition-colors cursor-pointer"
-            >
-              {loggingOut ? "…" : "Lock"}
-            </button>
           </div>
         </div>
       </header>

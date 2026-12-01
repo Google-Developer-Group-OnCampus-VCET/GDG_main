@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { GdgLogo } from "@/components/gdg-logo";
 import type { ParticipantWindowEvaluation } from "@/types";
 
@@ -26,14 +25,8 @@ function formatRemaining(ms: number): string {
 }
 
 export function ParticipantAccessGate({ evaluation }: ParticipantAccessGateProps) {
-  const router = useRouter();
-  const [accessCode, setAccessCode] = useState("");
-  const [showCode, setShowCode] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<string>("");
 
-  // Client countdown anchored to serverNowIso clock offset (window decision stays server-side)
   useEffect(() => {
     if (evaluation.state !== "not_started") return;
     const serverOffsetMs = new Date(evaluation.serverNowIso).getTime() - Date.now();
@@ -48,41 +41,6 @@ export function ParticipantAccessGate({ evaluation }: ParticipantAccessGateProps
     return () => clearInterval(timer);
   }, [evaluation.opensAtIso, evaluation.serverNowIso, evaluation.state]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!accessCode.trim() || submitting) return;
-
-    setSubmitting(true);
-    setErrorMessage(null);
-
-    try {
-      const res = await fetch("/api/zero-to-hero/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accessCode: accessCode.trim() }),
-      });
-
-      const data = (await res.json().catch(() => ({}))) as {
-        success?: boolean;
-        message?: string;
-        error?: string;
-      };
-
-      if (!res.ok || !data.success) {
-        setErrorMessage(
-          data.message || "Unable to verify access code. Please check with a GDG VCET mentor."
-        );
-        setSubmitting(false);
-        return;
-      }
-
-      router.refresh();
-    } catch {
-      setErrorMessage("Network error while verifying access code. Please try again.");
-      setSubmitting(false);
-    }
-  }
-
   const dayNames: Record<number, string> = {
     1: "Day 1 — Web Development (BUILD)",
     2: "Day 2 — Artificial Intelligence (INTELLIGENCE)",
@@ -94,7 +52,6 @@ export function ParticipantAccessGate({ evaluation }: ParticipantAccessGateProps
     <div className="min-h-screen bg-[#f8fafc] text-[#202124] flex flex-col justify-between px-4 py-8 sm:px-6">
       <div className="max-w-lg w-full mx-auto my-auto">
         <div className="bg-white rounded-2xl border border-[#dadce0] shadow-sm overflow-hidden">
-          {/* Google 4-color top accent strip */}
           <div className="h-1.5 grid grid-cols-4">
             <div className="bg-[#4285F4]" />
             <div className="bg-[#EA4335]" />
@@ -103,14 +60,13 @@ export function ParticipantAccessGate({ evaluation }: ParticipantAccessGateProps
           </div>
 
           <div className="p-6 sm:p-8 flex flex-col gap-6">
-            {/* Brand Header */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <GdgLogo className="h-5" />
                 <span className="text-xs font-semibold text-[#5f6368]">on Campus · VCET</span>
               </div>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e8f0fe] text-[#174ea6] text-[11px] font-semibold">
-                Private Handbook
+                Workshop Handbook
               </span>
             </div>
 
@@ -126,70 +82,6 @@ export function ParticipantAccessGate({ evaluation }: ParticipantAccessGateProps
               </p>
             </div>
 
-            {/* State-Specific Content */}
-            {evaluation.state === "open" ? (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <div className="rounded-xl bg-[#f8f9fa] border border-[#e0e2e6] p-3.5 text-xs text-[#3c4043] space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#137333]">● Access Window Active</span>
-                    <span className="font-mono text-[11px] text-[#5f6368]">Asia/Kolkata</span>
-                  </div>
-                  <p>
-                    Open until <span className="font-semibold">{evaluation.closesAtIstFormatted}</span>
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="z2h-access-code"
-                    className="text-xs font-semibold text-[#202124]"
-                  >
-                    Event Access Code
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="z2h-access-code"
-                      type={showCode ? "text" : "password"}
-                      value={accessCode}
-                      onChange={(e) => setAccessCode(e.target.value)}
-                      placeholder="Enter the code announced at the venue"
-                      autoComplete="off"
-                      required
-                      className="h-11 flex-1 rounded-xl border border-[#dadce0] bg-white px-3.5 text-sm font-mono focus:border-[#1a73e8] focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCode((v) => !v)}
-                      className="h-11 px-3 rounded-xl border border-[#dadce0] text-xs font-medium text-[#5f6368] hover:bg-[#f1f3f4] cursor-pointer"
-                    >
-                      {showCode ? "Hide" : "Show"}
-                    </button>
-                  </div>
-                </div>
-
-                {errorMessage ? (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-[#f5c2c7] bg-[#fce8e6] px-3.5 py-2.5 text-xs font-medium text-[#b3261e]"
-                  >
-                    {errorMessage}
-                  </div>
-                ) : null}
-
-                <button
-                  type="submit"
-                  disabled={submitting || !accessCode.trim()}
-                  className="h-11 rounded-xl bg-[#1a73e8] text-white text-sm font-semibold hover:bg-[#1558b0] transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {submitting ? "Verifying Access…" : "Unlock Participant Handbook"}
-                </button>
-
-                <p className="text-[11px] text-[#5f6368] leading-relaxed">
-                  Verified sessions use secure, HttpOnly cookies and automatically expire when the workshop window closes. Repeated invalid attempts are rate-limited.
-                </p>
-              </form>
-            ) : null}
-
             {evaluation.state === "not_started" ? (
               <div className="rounded-xl border border-[#fbbc04]/50 bg-[#fef7e0] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -203,7 +95,7 @@ export function ParticipantAccessGate({ evaluation }: ParticipantAccessGateProps
                   ) : null}
                 </div>
                 <p className="text-sm text-[#3c4043] leading-relaxed">
-                  The Zero to Hero Participant Handbook is locked until the scheduled workshop start time.
+                  The Zero to Hero Participant Handbook is scheduled to open at the start of the workshop.
                 </p>
                 <div className="text-xs text-[#3c4043] space-y-1 pt-1 border-t border-[#fbbc04]/30">
                   <p>
@@ -238,7 +130,7 @@ export function ParticipantAccessGate({ evaluation }: ParticipantAccessGateProps
               </div>
             ) : null}
 
-            {(evaluation.state === "paused" || evaluation.state === "hidden") ? (
+            {evaluation.state === "paused" || evaluation.state === "hidden" ? (
               <div className="rounded-xl border border-[#dadce0] bg-[#f8f9fa] p-4 space-y-2">
                 <span className="inline-block text-xs font-bold uppercase tracking-wide text-[#5f6368]">
                   {evaluation.state === "paused"

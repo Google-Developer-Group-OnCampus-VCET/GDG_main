@@ -5,14 +5,13 @@ import {
   evaluateEventWindow,
   getParticipantPortalConfigAsync,
 } from "@/lib/participant-portal-config";
-import { isParticipantSessionValidFromCookies } from "@/lib/participant-portal-auth";
 import { getHandbookPayload } from "@/content/zero-to-hero";
 import { ParticipantAccessGate } from "@/components/zero-to-hero/participant-access-gate";
 import { ParticipantPortalApp } from "@/components/zero-to-hero/participant-portal-app";
 
 export const metadata: Metadata = {
   title: "Zero to Hero Participant Handbook",
-  description: "Private participant documentation portal for Dev to Cloud: Zero to Hero.",
+  description: "Participant documentation portal for Dev to Cloud: Zero to Hero.",
   robots: {
     index: false,
     follow: false,
@@ -32,11 +31,6 @@ async function ParticipantPortalGatekeeper() {
   const evaluation = evaluateEventWindow(config);
 
   if (!evaluation.isAccessible) {
-    return <ParticipantAccessGate evaluation={evaluation} />;
-  }
-
-  const sessionValid = await isParticipantSessionValidFromCookies(config);
-  if (!sessionValid) {
     return <ParticipantAccessGate evaluation={evaluation} />;
   }
 

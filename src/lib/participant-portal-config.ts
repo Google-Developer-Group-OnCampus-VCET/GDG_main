@@ -16,7 +16,7 @@ const CACHE_KEY = "participant-portal:config";
 
 export const DEFAULT_PARTICIPANT_PORTAL_CONFIG: ParticipantPortalConfig = {
   opensAt: "2026-12-01T00:00:00+05:30",
-  closesAt: "2026-12-04T23:59:59+05:30",
+  closesAt: "2027-12-31T23:59:59+05:30",
   accessCode: DEFAULT_DEV_ACCESS_CODE,
   eventStatus: "live",
   docsVisible: true,
