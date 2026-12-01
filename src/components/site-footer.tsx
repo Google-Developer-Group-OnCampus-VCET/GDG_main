@@ -12,8 +12,8 @@ export function SiteFooter({ chapterConfig }: { chapterConfig?: ChapterConfig })
   const pathname = usePathname();
   const chapter = chapterConfig ?? defaultChapter;
 
-  // Do not render the public chapter footer on admin workspace routes
-  if (pathname.startsWith("/admin")) {
+  // Do not render the public chapter footer on admin or private workshop portal routes
+  if (pathname.startsWith("/admin") || pathname.startsWith("/zero-to-hero")) {
     return null;
   }
 

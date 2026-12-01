@@ -8,22 +8,35 @@ import type {
   ChapterSettings,
   LearningArea,
   NavLink,
+  ParticipantPortalConfig,
+  ParticipantWindowEvaluation,
   SiteFaqItem,
   SocialLink,
   TeamMember,
 } from "@/types";
+import { ParticipantPortalAdminPanel } from "@/components/admin/participant-portal-admin-panel";
 
 interface SiteSettingsEditorProps {
   initialSettings: ChapterSettings;
+  participantPortal?: {
+    config: ParticipantPortalConfig;
+    evaluation: ParticipantWindowEvaluation;
+    opensAtLocal: string;
+    closesAtLocal: string;
+    envOverrides: Record<
+      "opensAt" | "closesAt" | "accessCode" | "eventStatus" | "docsVisible" | "activeDay",
+      boolean
+    >;
+  };
 }
 
-type SettingsTab = "team" | "chapter" | "about" | "faqs";
+type SettingsTab = "team" | "chapter" | "about" | "faqs" | "portal";
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function SiteSettingsEditor({ initialSettings }: SiteSettingsEditorProps) {
+export function SiteSettingsEditor({ initialSettings, participantPortal }: SiteSettingsEditorProps) {
   const router = useRouter();
   const [settings, setSettings] = useState<ChapterSettings>(initialSettings);
   const [activeTab, setActiveTab] = useState<SettingsTab>("team");
@@ -72,6 +85,7 @@ export function SiteSettingsEditor({ initialSettings }: SiteSettingsEditorProps)
     { id: "chapter", label: "Chapter Info & Nav" },
     { id: "about", label: "About & Focus Areas" },
     { id: "faqs", label: `Home & Join FAQs (${settings.homeFaq.length + settings.joinFaq.length})` },
+    ...(participantPortal ? [{ id: "portal" as const, label: "Zero to Hero Portal" }] : []),
   ];
 
   return (
@@ -821,6 +835,17 @@ export function SiteSettingsEditor({ initialSettings }: SiteSettingsEditorProps)
                 ))}
               </div>
             </div>
+          ) : null}
+
+          {/* TAB 5: ZERO TO HERO PARTICIPANT PORTAL */}
+          {activeTab === "portal" && participantPortal ? (
+            <ParticipantPortalAdminPanel
+              initialConfig={participantPortal.config}
+              initialEvaluation={participantPortal.evaluation}
+              initialOpensAtLocal={participantPortal.opensAtLocal}
+              initialClosesAtLocal={participantPortal.closesAtLocal}
+              envOverrides={participantPortal.envOverrides}
+            />
           ) : null}
         </div>
       </div>

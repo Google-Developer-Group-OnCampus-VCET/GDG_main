@@ -10,6 +10,16 @@ import {
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  if (
+    pathname.startsWith("/zero-to-hero") ||
+    pathname.startsWith("/api/zero-to-hero")
+  ) {
+    const response = NextResponse.next();
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    response.headers.set("Cache-Control", "no-store, private");
+    return response;
+  }
+
   // Allow login page and login API endpoint without authentication
   if (pathname === "/admin/console/login" || pathname === "/api/admin/login") {
     // If user is already authenticated and visits login page, redirect to console dashboard
@@ -77,5 +87,7 @@ export const config = {
     "/admin/:path*",
     "/api/admin/:path*",
     "/api/events/:path*/check-in",
+    "/zero-to-hero/:path*",
+    "/api/zero-to-hero/:path*",
   ],
 };

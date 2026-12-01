@@ -125,6 +125,13 @@ const ACTION_CONFIG: Record<
     text: "text-indigo-800",
     border: "border-indigo-200",
   },
+  PARTICIPANT_PORTAL_UPDATED: {
+    label: "Participant Portal Updated",
+    icon: "📘",
+    bg: "bg-cyan-50",
+    text: "text-cyan-800",
+    border: "border-cyan-200",
+  },
 };
 
 const ROLE_BADGES: Record<

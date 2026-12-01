@@ -353,7 +353,47 @@ export type AuditAction =
   | "REGISTRATION_APPROVED"
   | "REGISTRATION_DECLINED"
   | "REGISTRATION_UPDATED"
-  | "SITE_SETTINGS_UPDATED";
+  | "SITE_SETTINGS_UPDATED"
+  | "PARTICIPANT_PORTAL_UPDATED";
+
+export type ParticipantPortalEventStatus =
+  | "scheduled"
+  | "live"
+  | "paused"
+  | "ended";
+
+export interface ParticipantPortalConfig {
+  opensAt: string; // ISO-8601 with +05:30 offset (Asia/Kolkata)
+  closesAt: string; // ISO-8601 with +05:30 offset (Asia/Kolkata)
+  accessCode: string; // Server-side only; never sent to participant client
+  eventStatus: ParticipantPortalEventStatus;
+  docsVisible: boolean;
+  activeDay: 1 | 2 | 3 | 4;
+  announcementBanner?: string;
+  updatedAt?: string;
+}
+
+export type ParticipantWindowState =
+  | "open"
+  | "not_started"
+  | "ended"
+  | "paused"
+  | "hidden";
+
+export interface ParticipantWindowEvaluation {
+  state: ParticipantWindowState;
+  isAccessible: boolean;
+  serverNowIso: string;
+  serverNowIstFormatted: string;
+  opensAtIso: string;
+  opensAtIstFormatted: string;
+  closesAtIso: string;
+  closesAtIstFormatted: string;
+  eventStatus: ParticipantPortalEventStatus;
+  docsVisible: boolean;
+  activeDay: 1 | 2 | 3 | 4;
+  announcementBanner?: string;
+}
 
 export type AuditActorRole = "admin" | "core" | "volunteer" | "system";
 
