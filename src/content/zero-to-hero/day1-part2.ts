@@ -382,6 +382,319 @@ async def delete_task(task_id: str, current_user: dict = Depends(get_current_use
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Task not found.")`,
           },
+          {
+            filename: "backend/app/routers/notes.py",
+            language: "python",
+            badge: "required",
+            description:
+              "Protected CRUD router for `/api/notes` matching Step 7 (`frontend/app/notes/page.tsx`).",
+            code: `from datetime import datetime, timezone
+from typing import Optional
+from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from app.db.mongo import get_db
+from app.dependencies import get_current_user
+
+router = APIRouter(prefix="/api/notes", tags=["Notes"])
+
+
+class NoteCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=160)
+    content: str = Field(..., min_length=1, max_length=10000)
+    tags: list[str] = Field(default_factory=list)
+    category_id: Optional[str] = None
+
+
+class NoteUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    content: Optional[str] = Field(default=None, min_length=1, max_length=10000)
+    tags: Optional[list[str]] = None
+    category_id: Optional[str] = None
+
+
+def serialize_note(doc: dict) -> dict:
+    return {
+        "id": str(doc["_id"]),
+        "title": doc["title"],
+        "content": doc["content"],
+        "tags": doc.get("tags", []),
+        "category_id": doc.get("category_id"),
+        "owner_id": doc["owner_id"],
+        "created_at": doc["created_at"],
+        "updated_at": doc["updated_at"],
+    }
+
+
+@router.get("")
+async def list_notes(current_user: dict = Depends(get_current_user)):
+    db = get_db()
+    cursor = db.notes.find({"owner_id": current_user["id"]}).sort("created_at", -1)
+    docs = await cursor.to_list(length=200)
+    return [serialize_note(d) for d in docs]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_note(payload: NoteCreate, current_user: dict = Depends(get_current_user)):
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    doc = {
+        **payload.model_dump(),
+        "owner_id": current_user["id"],
+        "created_at": now,
+        "updated_at": now,
+    }
+    res = await db.notes.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return serialize_note(doc)
+
+
+@router.patch("/{note_id}")
+async def update_note(
+    note_id: str,
+    payload: NoteUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    if not ObjectId.is_valid(note_id):
+        raise HTTPException(status_code=400, detail="Invalid note ID.")
+    updates = {k: v for k, v in payload.model_dump(exclude_unset=True).items()}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields provided for update.")
+    updates["updated_at"] = datetime.now(timezone.utc)
+
+    db = get_db()
+    doc = await db.notes.find_one_and_update(
+        {"_id": ObjectId(note_id), "owner_id": current_user["id"]},
+        {"$set": updates},
+        return_document=True,
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Note not found.")
+    return serialize_note(doc)
+
+
+@router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_note(note_id: str, current_user: dict = Depends(get_current_user)):
+    if not ObjectId.is_valid(note_id):
+        raise HTTPException(status_code=400, detail="Invalid note ID.")
+    db = get_db()
+    res = await db.notes.delete_one({"_id": ObjectId(note_id), "owner_id": current_user["id"]})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Note not found.")`,
+          },
+          {
+            filename: "backend/app/routers/events.py",
+            language: "python",
+            badge: "required",
+            description:
+              "Protected CRUD router for `/api/events` matching Step 8 (`frontend/app/events/page.tsx`).",
+            code: `from datetime import datetime, timezone
+from typing import Optional
+from bson import ObjectId
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from app.db.mongo import get_db
+from app.dependencies import get_current_user
+
+router = APIRouter(prefix="/api/events", tags=["Events"])
+
+
+class EventCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=160)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    starts_at: str
+    ends_at: Optional[str] = None
+    location: Optional[str] = Field(default=None, max_length=160)
+
+
+class EventUpdate(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=1, max_length=160)
+    description: Optional[str] = Field(default=None, max_length=1000)
+    starts_at: Optional[str] = None
+    ends_at: Optional[str] = None
+    location: Optional[str] = Field(default=None, max_length=160)
+
+
+def serialize_event(doc: dict) -> dict:
+    return {
+        "id": str(doc["_id"]),
+        "title": doc["title"],
+        "description": doc.get("description"),
+        "starts_at": doc["starts_at"],
+        "ends_at": doc.get("ends_at"),
+        "location": doc.get("location"),
+        "owner_id": doc["owner_id"],
+        "created_at": doc["created_at"],
+    }
+
+
+@router.get("")
+async def list_events(current_user: dict = Depends(get_current_user)):
+    db = get_db()
+    cursor = db.events.find({"owner_id": current_user["id"]}).sort("starts_at", 1)
+    docs = await cursor.to_list(length=200)
+    return [serialize_event(d) for d in docs]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_event(payload: EventCreate, current_user: dict = Depends(get_current_user)):
+    db = get_db()
+    now = datetime.now(timezone.utc)
+    doc = {
+        **payload.model_dump(),
+        "owner_id": current_user["id"],
+        "created_at": now,
+    }
+    res = await db.events.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return serialize_event(doc)
+
+
+@router.patch("/{event_id}")
+async def update_event(
+    event_id: str,
+    payload: EventUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    if not ObjectId.is_valid(event_id):
+        raise HTTPException(status_code=400, detail="Invalid event ID.")
+    updates = {k: v for k, v in payload.model_dump(exclude_unset=True).items()}
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields provided for update.")
+
+    db = get_db()
+    doc = await db.events.find_one_and_update(
+        {"_id": ObjectId(event_id), "owner_id": current_user["id"]},
+        {"$set": updates},
+        return_document=True,
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Event not found.")
+    return serialize_event(doc)
+
+
+@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_event(event_id: str, current_user: dict = Depends(get_current_user)):
+    if not ObjectId.is_valid(event_id):
+        raise HTTPException(status_code=400, detail="Invalid event ID.")
+    db = get_db()
+    res = await db.events.delete_one({"_id": ObjectId(event_id), "owner_id": current_user["id"]})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Event not found.")`,
+          },
+          {
+            filename: "backend/app/routers/preferences.py",
+            language: "python",
+            badge: "required",
+            description:
+              "Protected `/api/preferences` router matching Step 9 (`frontend/app/settings/page.tsx`).",
+            code: `from datetime import datetime, timezone
+from typing import Literal, Optional
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from app.db.mongo import get_db
+from app.dependencies import get_current_user
+
+router = APIRouter(prefix="/api/preferences", tags=["Preferences"])
+
+
+class PreferencesUpdate(BaseModel):
+    theme: Optional[Literal["light", "dark", "system"]] = None
+    compact_mode: Optional[bool] = None
+    default_task_priority: Optional[Literal["low", "medium", "high"]] = None
+    daily_digest_enabled: Optional[bool] = None
+
+
+DEFAULT_PREFS = {
+    "theme": "light",
+    "compact_mode": False,
+    "default_task_priority": "medium",
+    "daily_digest_enabled": True,
+}
+
+
+@router.get("")
+async def get_preferences(current_user: dict = Depends(get_current_user)):
+    db = get_db()
+    doc = await db.preferences.find_one({"owner_id": current_user["id"]})
+    if not doc:
+        return DEFAULT_PREFS
+    return {
+        "theme": doc.get("theme", "light"),
+        "compact_mode": doc.get("compact_mode", False),
+        "default_task_priority": doc.get("default_task_priority", "medium"),
+        "daily_digest_enabled": doc.get("daily_digest_enabled", True),
+    }
+
+
+@router.patch("")
+async def update_preferences(
+    payload: PreferencesUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    db = get_db()
+    updates = {k: v for k, v in payload.model_dump(exclude_unset=True).items()}
+    updates["updated_at"] = datetime.now(timezone.utc)
+
+    doc = await db.preferences.find_one_and_update(
+        {"owner_id": current_user["id"]},
+        {
+            "$set": updates,
+            "$setOnInsert": {"owner_id": current_user["id"]},
+        },
+        upsert=True,
+        return_document=True,
+    )
+    return {
+        "theme": doc.get("theme", "light"),
+        "compact_mode": doc.get("compact_mode", False),
+        "default_task_priority": doc.get("default_task_priority", "medium"),
+        "daily_digest_enabled": doc.get("daily_digest_enabled", True),
+    }`,
+          },
+          {
+            filename: "backend/app/main.py (updated with all routers)",
+            language: "python",
+            badge: "required",
+            description: "Mount every router inside `backend/app/main.py` once created.",
+            code: `from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import settings
+from app.db.mongo import close_mongo_connection, connect_to_mongo, mongo
+from app.routers import auth, documents, events, notes, preferences, tasks
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await connect_to_mongo()
+    yield
+    await close_mongo_connection()
+
+
+app = FastAPI(title=settings.APP_NAME, version="1.0.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.FRONTEND_ORIGIN],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
+app.include_router(auth.router)
+app.include_router(tasks.router)
+app.include_router(notes.router)
+app.include_router(events.router)
+app.include_router(preferences.router)
+app.include_router(documents.router)
+
+
+@app.get("/api/health", tags=["Health"])
+async def health_check():
+    await mongo.client.admin.command("ping")
+    return {"status": "ok", "database": "connected"}`,
+          },
         ],
         testingSteps: [
           "Mount `tasks.router`, `auth.router`, `notes.router`, `events.router`, `categories.router`, `preferences.router`, and `documents.router` in `backend/app/main.py` using `app.include_router(...)`.",

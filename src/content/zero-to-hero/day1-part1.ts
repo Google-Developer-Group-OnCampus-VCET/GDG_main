@@ -681,6 +681,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }`,
           },
+          {
+            filename: "frontend/app/layout.tsx",
+            language: "tsx",
+            badge: "required",
+            description: "Wrap all App Router pages inside `<AppShell>`.",
+            code: `import type { Metadata } from "next";
+import { Geist } from "next/font/google";
+import "./globals.css";
+import { AppShell } from "@/components/app-shell";
+
+const geist = Geist({ subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "Expert Assistant",
+  description: "Personal Workspace built during Zero to Hero Day 1",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body className={geist.className}>
+        <AppShell>{children}</AppShell>
+      </body>
+    </html>
+  );
+}`,
+          },
         ],
         testingSteps: [
           "Import `<AppShell>` inside `frontend/app/layout.tsx` wrapping `{children}`.",
