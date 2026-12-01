@@ -805,18 +805,12 @@ export default function DashboardPage() {
         ),
       },
       {
-        id: "fe-step-6-to-9",
-        title: "Steps 6–9: Tasks, Notes, Calendar & Settings Pages",
+        id: "fe-step-6",
+        title: "Step 6: Build Task Management UI",
         badge: "required",
-        objective: "Build dedicated App Router pages for Tasks, Notes, Calendar/Events, and Workspace Preferences.",
+        objective: "Create `frontend/app/tasks/page.tsx` to create, filter, toggle status, and delete tasks via `/api/tasks`.",
         explanation: [
-          "Each feature lives in its own clean route under `frontend/app/`. All four follow the same pattern: load data from FastAPI via `apiFetch`, render a creation form + list, and update React state cleanly after `POST`, `PATCH`, or `DELETE`.",
-        ],
-        bulletPoints: [
-          "Step 6 (`frontend/app/tasks/page.tsx`): Task creation form (`title`, `priority`, `due_date`), status toggle (`todo` -> `in_progress` -> `done`), priority filter, and delete button.",
-          "Step 7 (`frontend/app/notes/page.tsx`): Note title, markdown/plain-text body, comma-separated tags, live search filter, edit & delete.",
-          "Step 8 (`frontend/app/events/page.tsx`): Upcoming events list sorted by `starts_at`, form to add title/date/location, and delete action.",
-          "Step 9 (`frontend/app/settings/page.tsx`): Fetch and update `GET /api/preferences` and `PATCH /api/preferences` (`theme`, `compact_mode`, `default_task_priority`, `daily_digest_enabled`).",
+          "This page fetches the signed-in user's tasks on load, creates new tasks with title, priority, and optional due date, lets participants toggle completion (`todo` ↔ `done`), and removes tasks cleanly.",
         ],
         codeBlocks: [
           {
@@ -824,50 +818,67 @@ export default function DashboardPage() {
             language: "tsx",
             badge: "required",
             description:
-              "Complete Task Management UI wired to `/api/tasks` (used in the Section 08 integration exercise).",
+              "Complete Task Management UI wired to `GET`, `POST`, `PATCH`, and `DELETE /api/tasks`.",
             code: `"use client";
 
 import { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch, ApiError } from "@/lib/api";
-import type { Task, TaskPriority } from "@/types/workspace";
+import type { Task, TaskPriority, TaskStatus } from "@/types/workspace";
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<TaskPriority>("medium");
-  const [error, setError] = useState<string | null>(null);
+  const [dueDate, setDueDate] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | TaskStatus>("all");
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function loadTasks() {
+    setLoading(true);
     try {
       const data = await apiFetch<Task[]>("/api/tasks");
       setTasks(data);
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401
-        ? "Please sign in at /auth to manage your tasks."
-        : "Could not load tasks from backend.");
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "Please sign in at /auth to view and manage your tasks."
+          : "Could not load tasks from FastAPI backend."
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
-  useEffect(() => { loadTasks(); }, []);
+  useEffect(() => {
+    loadTasks();
+  }, []);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || submitting) return;
     setSubmitting(true);
     try {
       const created = await apiFetch<Task>("/api/tasks", {
         method: "POST",
-        body: JSON.stringify({ title: title.trim(), priority, status: "todo" }),
+        body: JSON.stringify({
+          title: title.trim(),
+          priority,
+          status: "todo",
+          due_date: dueDate || null,
+        }),
       });
       setTasks((prev) => [created, ...prev]);
       setTitle("");
+      setDueDate("");
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create task.");
@@ -876,30 +887,64 @@ export default function TasksPage() {
     }
   }
 
-  async function toggleDone(task: Task) {
-    const nextStatus = task.status === "done" ? "todo" : "done";
-    const updated = await apiFetch<Task>(\`/api/tasks/\${task.id}\`, {
-      method: "PATCH",
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
+  async function handleStatusChange(task: Task, status: TaskStatus) {
+    try {
+      const updated = await apiFetch<Task>(\`/api/tasks/\${task.id}\`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? updated : t)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update task.");
+    }
   }
 
-  async function deleteTask(id: string) {
-    await apiFetch<void>(\`/api/tasks/\${id}\`, { method: "DELETE" });
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+  async function handleDelete(id: string) {
+    try {
+      await apiFetch<void>(\`/api/tasks/\${id}\`, { method: "DELETE" });
+      setTasks((prev) => prev.filter((t) => t.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete task.");
+    }
   }
+
+  const visibleTasks =
+    filterStatus === "all" ? tasks : tasks.filter((t) => t.status === filterStatus);
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Tasks</h1>
-      {error && <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-200">{error}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Tasks</h1>
+          <p className="text-sm text-slate-600">Create, prioritize, and track your daily work.</p>
+        </div>
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as "all" | TaskStatus)}
+          className="h-9 rounded-md border bg-white px-3 text-sm"
+        >
+          <option value="all">All ({tasks.length})</option>
+          <option value="todo">To Do</option>
+          <option value="in_progress">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+
+      {error ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex items-center justify-between">
+          <span>{error}</span>
+          <Link href="/auth" className="font-semibold underline">Sign in</Link>
+        </div>
+      ) : null}
 
       <Card>
-        <CardHeader><CardTitle className="text-base">Add a Task</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-base">Add a New Task</CardTitle>
+        </CardHeader>
         <CardContent>
-          <form onSubmit={handleCreate} className="flex flex-col sm:flex-row gap-3">
+          <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <Input
+              className="sm:col-span-6"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Finish FastAPI Pydantic schemas"
@@ -908,46 +953,750 @@ export default function TasksPage() {
             <select
               value={priority}
               onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className="h-9 rounded-md border px-3 text-sm bg-white"
+              className="sm:col-span-2 h-9 rounded-md border bg-white px-3 text-sm"
             >
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? "Saving..." : "Add Task"}
+            <Input
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="sm:col-span-2"
+            />
+            <Button type="submit" disabled={submitting} className="sm:col-span-2">
+              <Plus className="h-4 w-4 mr-1" />
+              {submitting ? "Saving..." : "Add"}
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      <div className="space-y-2">
-        {tasks.map((task) => (
-          <Card key={task.id}>
-            <CardContent className="p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={task.status === "done"}
-                  onChange={() => toggleDone(task)}
-                  className="h-4 w-4"
-                />
-                <span className={task.status === "done" ? "line-through text-slate-400" : "font-medium"}>
-                  {task.title}
-                </span>
-                <Badge variant="secondary">{task.priority}</Badge>
-              </div>
-              <Button variant="ghost" size="icon" onClick={() => deleteTask(task.id)}>
-                <Trash2 className="h-4 w-4 text-red-500" />
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {loading ? (
+        <p className="text-sm text-slate-500">Loading tasks...</p>
+      ) : visibleTasks.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-center text-sm text-slate-500">
+            No tasks match this filter yet. Add your first task above.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {visibleTasks.map((task) => (
+            <Card key={task.id}>
+              <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={task.status === "done"}
+                    onChange={() =>
+                      handleStatusChange(task, task.status === "done" ? "todo" : "done")
+                    }
+                    className="h-4 w-4 accent-blue-600"
+                  />
+                  <div className="min-w-0">
+                    <p
+                      className={
+                        task.status === "done"
+                          ? "line-through text-slate-400 font-medium"
+                          : "font-medium"
+                      }
+                    >
+                      {task.title}
+                    </p>
+                    {task.due_date ? (
+                      <p className="text-xs text-slate-500">Due: {task.due_date}</p>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary">{task.priority}</Badge>
+                  <select
+                    value={task.status}
+                    onChange={(e) => handleStatusChange(task, e.target.value as TaskStatus)}
+                    className="h-8 rounded-md border bg-white px-2 text-xs"
+                  >
+                    <option value="todo">To Do</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="done">Done</option>
+                  </select>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDelete(task.id)}
+                    aria-label="Delete task"
+                  >
+                    <Trash2 className="h-4 w-4 text-red-500" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }`,
           },
+        ],
+        testingSteps: [
+          "Open http://localhost:3000/tasks after signing in at /auth.",
+          "Create a task, change its status dropdown to `In Progress`, refresh the page, and confirm it persists.",
+        ],
+      },
+      {
+        id: "fe-step-7",
+        title: "Step 7: Build Notes Management UI",
+        badge: "required",
+        objective: "Create `frontend/app/notes/page.tsx` with note creation, tag chips, live search, inline edit, and delete via `/api/notes`.",
+        explanation: [
+          "Participants write lecture or project notes with comma-separated tags (e.g. `fastapi, mongodb`) and filter them in real time. Notes stored here will also be searchable by Day 2 AI tools.",
+        ],
+        codeBlocks: [
+          {
+            filename: "frontend/app/notes/page.tsx",
+            language: "tsx",
+            badge: "required",
+            description:
+              "Complete Notes Management UI supporting create, search, inline edit, and delete.",
+            code: `"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Pencil, Plus, Search, Trash2, Check, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { apiFetch, ApiError } from "@/lib/api";
+import type { Note } from "@/types/workspace";
+
+export default function NotesPage() {
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [tagsInput, setTagsInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadNotes() {
+    setLoading(true);
+    try {
+      const data = await apiFetch<Note[]>("/api/notes");
+      setNotes(data);
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "Please sign in at /auth to manage your notes."
+          : "Could not load notes from FastAPI backend."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadNotes();
+  }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !content.trim() || submitting) return;
+    setSubmitting(true);
+    const tags = tagsInput
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    try {
+      const created = await apiFetch<Note>("/api/notes", {
+        method: "POST",
+        body: JSON.stringify({ title: title.trim(), content: content.trim(), tags }),
+      });
+      setNotes((prev) => [created, ...prev]);
+      setTitle("");
+      setContent("");
+      setTagsInput("");
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save note.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function startEdit(note: Note) {
+    setEditingId(note.id);
+    setEditTitle(note.title);
+    setEditContent(note.content);
+  }
+
+  async function saveEdit(id: string) {
+    try {
+      const updated = await apiFetch<Note>(\`/api/notes/\${id}\`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: editTitle.trim(), content: editContent.trim() }),
+      });
+      setNotes((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      setEditingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update note.");
+    }
+  }
+
+  async function deleteNote(id: string) {
+    try {
+      await apiFetch<void>(\`/api/notes/\${id}\`, { method: "DELETE" });
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete note.");
+    }
+  }
+
+  const filtered = notes.filter((n) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      n.title.toLowerCase().includes(q) ||
+      n.content.toLowerCase().includes(q) ||
+      n.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Notes</h1>
+          <p className="text-sm text-slate-600">Capture study notes and project ideas.</p>
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notes or tags..."
+            className="pl-9"
+          />
+        </div>
+      </div>
+
+      {error ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex items-center justify-between">
+          <span>{error}</span>
+          <Link href="/auth" className="font-semibold underline">Sign in</Link>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Create a Note</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleCreate} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Note title (e.g. FastAPI CORS Rules)"
+                required
+              />
+              <Input
+                value={tagsInput}
+                onChange={(e) => setTagsInput(e.target.value)}
+                placeholder="Tags comma-separated (e.g. backend, day1)"
+              />
+            </div>
+            <Textarea
+              rows={3}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="Write your note content..."
+              required
+            />
+            <Button type="submit" disabled={submitting}>
+              <Plus className="h-4 w-4 mr-1" />
+              {submitting ? "Saving..." : "Save Note"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {loading ? (
+        <p className="text-sm text-slate-500">Loading notes...</p>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-center text-sm text-slate-500">
+            No notes found. Create one above to get started.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filtered.map((note) => (
+            <Card key={note.id}>
+              <CardContent className="p-4 space-y-3">
+                {editingId === note.id ? (
+                  <div className="space-y-2">
+                    <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+                    <Textarea
+                      rows={3}
+                      value={editContent}
+                      onChange={(e) => setEditContent(e.target.value)}
+                    />
+                    <div className="flex gap-2">
+                      <Button size="sm" onClick={() => saveEdit(note.id)}>
+                        <Check className="h-4 w-4 mr-1" /> Save
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
+                        <X className="h-4 w-4 mr-1" /> Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="font-semibold text-base">{note.title}</h3>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button variant="ghost" size="icon" onClick={() => startEdit(note)}>
+                          <Pencil className="h-4 w-4 text-slate-500" />
+                        </Button>
+                        <Button variant="ghost" size="icon" onClick={() => deleteNote(note.id)}>
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-sm text-slate-600 whitespace-pre-wrap">{note.content}</p>
+                    {note.tags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {note.tags.map((tag) => (
+                          <Badge key={tag} variant="secondary">#{tag}</Badge>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}`,
+          },
+        ],
+        testingSteps: [
+          "Open http://localhost:3000/notes, add a note with tags `day1, fastapi`, search by `fastapi`, edit it, and refresh to confirm persistence.",
+        ],
+      },
+      {
+        id: "fe-step-8",
+        title: "Step 8: Build Calendar & Events UI",
+        badge: "required",
+        objective: "Create `frontend/app/events/page.tsx` to schedule, view chronologically, and delete events via `/api/events`.",
+        explanation: [
+          "Uses native `datetime-local` inputs converted to ISO strings so participants can track deadlines, workshop sessions, and reminders.",
+        ],
+        codeBlocks: [
+          {
+            filename: "frontend/app/events/page.tsx",
+            language: "tsx",
+            badge: "required",
+            description:
+              "Complete Calendar & Events UI wired to `GET`, `POST`, and `DELETE /api/events`.",
+            code: `"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Calendar as CalendarIcon, MapPin, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { apiFetch, ApiError } from "@/lib/api";
+import type { CalendarEvent } from "@/types/workspace";
+
+export default function EventsPage() {
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [title, setTitle] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadEvents() {
+    setLoading(true);
+    try {
+      const data = await apiFetch<CalendarEvent[]>("/api/events");
+      setEvents(data);
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "Please sign in at /auth to manage your calendar events."
+          : "Could not load events from FastAPI backend."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadEvents();
+  }, []);
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !startsAt || submitting) return;
+    setSubmitting(true);
+    try {
+      const created = await apiFetch<CalendarEvent>("/api/events", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title.trim(),
+          starts_at: new Date(startsAt).toISOString(),
+          location: location.trim() || null,
+          description: description.trim() || null,
+        }),
+      });
+      setEvents((prev) =>
+        [...prev, created].sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+      );
+      setTitle("");
+      setStartsAt("");
+      setLocation("");
+      setDescription("");
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create event.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function deleteEvent(id: string) {
+    try {
+      await apiFetch<void>(\`/api/events/\${id}\`, { method: "DELETE" });
+      setEvents((prev) => prev.filter((ev) => ev.id !== id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete event.");
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Calendar &amp; Events</h1>
+        <p className="text-sm text-slate-600">Track upcoming deadlines, labs, and milestones.</p>
+      </div>
+
+      {error ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex items-center justify-between">
+          <span>{error}</span>
+          <Link href="/auth" className="font-semibold underline">Sign in</Link>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Schedule an Event</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Event title (e.g. Day 1 Checkpoint Demo)"
+              required
+            />
+            <Input
+              type="datetime-local"
+              value={startsAt}
+              onChange={(e) => setStartsAt(e.target.value)}
+              required
+            />
+            <Input
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="Location (optional, e.g. Seminar Hall)"
+            />
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Short description (optional)"
+            />
+            <div className="sm:col-span-2">
+              <Button type="submit" disabled={submitting}>
+                <Plus className="h-4 w-4 mr-1" />
+                {submitting ? "Scheduling..." : "Add Event"}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {loading ? (
+        <p className="text-sm text-slate-500">Loading events...</p>
+      ) : events.length === 0 ? (
+        <Card>
+          <CardContent className="p-6 text-center text-sm text-slate-500">
+            No upcoming events scheduled yet.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {events.map((ev) => (
+            <Card key={ev.id}>
+              <CardContent className="p-4 flex items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h3 className="font-semibold">{ev.title}</h3>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1">
+                      <CalendarIcon className="h-3.5 w-3.5 text-blue-600" />
+                      {new Date(ev.starts_at).toLocaleString()}
+                    </span>
+                    {ev.location ? (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                        {ev.location}
+                      </span>
+                    ) : null}
+                  </div>
+                  {ev.description ? (
+                    <p className="text-xs text-slate-500">{ev.description}</p>
+                  ) : null}
+                </div>
+                <Button variant="ghost" size="icon" onClick={() => deleteEvent(ev.id)}>
+                  <Trash2 className="h-4 w-4 text-red-500" />
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}`,
+          },
+        ],
+        testingSteps: [
+          "Open http://localhost:3000/events, schedule an event, and verify it appears sorted by date and persists after refresh.",
+        ],
+      },
+      {
+        id: "fe-step-9",
+        title: "Step 9: Build Settings & Workspace Preferences UI",
+        badge: "required",
+        objective: "Create `frontend/app/settings/page.tsx` to read and update `/api/preferences` and display/sign out the current user via `/api/auth/me` and `/api/auth/logout`.",
+        explanation: [
+          "Preferences are stored per user in MongoDB (`preferences` collection). `GET /api/preferences` automatically returns defaults on first visit and `PATCH /api/preferences` saves changes.",
+        ],
+        codeBlocks: [
+          {
+            filename: "frontend/app/settings/page.tsx",
+            language: "tsx",
+            badge: "required",
+            description:
+              "Complete Settings & Preferences page wired to `/api/preferences` and `/api/auth/me`.",
+            code: `"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { LogOut, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiFetch, ApiError } from "@/lib/api";
+import type { TaskPriority, User, WorkspacePreferences } from "@/types/workspace";
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [prefs, setPrefs] = useState<WorkspacePreferences>({
+    theme: "light",
+    compact_mode: false,
+    default_task_priority: "medium",
+    daily_digest_enabled: true,
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      apiFetch<User>("/api/auth/me"),
+      apiFetch<WorkspacePreferences>("/api/preferences"),
+    ])
+      .then(([me, loadedPrefs]) => {
+        setUser(me);
+        setPrefs(loadedPrefs);
+        setError(null);
+      })
+      .catch((err) => {
+        setError(
+          err instanceof ApiError && err.status === 401
+            ? "Please sign in at /auth to manage workspace settings."
+            : "Could not load preferences from backend."
+        );
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setStatusMsg(null);
+    try {
+      const updated = await apiFetch<WorkspacePreferences>("/api/preferences", {
+        method: "PATCH",
+        body: JSON.stringify(prefs),
+      });
+      setPrefs(updated);
+      setStatusMsg("Preferences saved to MongoDB!");
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save preferences.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleLogout() {
+    await apiFetch<{ success: boolean }>("/api/auth/logout", { method: "POST" });
+    router.push("/auth");
+  }
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <div>
+        <h1 className="text-2xl font-bold">Workspace Settings</h1>
+        <p className="text-sm text-slate-600">Customize defaults and manage your session.</p>
+      </div>
+
+      {error ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 flex items-center justify-between">
+          <span>{error}</span>
+          <Link href="/auth" className="font-semibold underline">Sign in</Link>
+        </div>
+      ) : null}
+
+      {user ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Signed-in Account</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+            <div className="text-sm">
+              <p className="font-semibold">{user.full_name}</p>
+              <p className="text-slate-500">{user.email}</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleLogout}>
+              <LogOut className="h-4 w-4 mr-1" /> Sign Out
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {!loading && !error ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Preferences</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSave} className="space-y-4 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <label htmlFor="pref-theme" className="font-medium">Theme</label>
+                <select
+                  id="pref-theme"
+                  value={prefs.theme}
+                  onChange={(e) =>
+                    setPrefs((p) => ({
+                      ...p,
+                      theme: e.target.value as WorkspacePreferences["theme"],
+                    }))
+                  }
+                  className="h-9 rounded-md border bg-white px-3"
+                >
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="system">System</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between gap-4">
+                <label htmlFor="pref-priority" className="font-medium">Default Task Priority</label>
+                <select
+                  id="pref-priority"
+                  value={prefs.default_task_priority}
+                  onChange={(e) =>
+                    setPrefs((p) => ({
+                      ...p,
+                      default_task_priority: e.target.value as TaskPriority,
+                    }))
+                  }
+                  className="h-9 rounded-md border bg-white px-3"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+
+              <label className="flex items-center justify-between gap-4 cursor-pointer">
+                <span className="font-medium">Compact List Mode</span>
+                <input
+                  type="checkbox"
+                  checked={prefs.compact_mode}
+                  onChange={(e) =>
+                    setPrefs((p) => ({ ...p, compact_mode: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-blue-600"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-4 cursor-pointer">
+                <span className="font-medium">Daily Digest Summary</span>
+                <input
+                  type="checkbox"
+                  checked={prefs.daily_digest_enabled}
+                  onChange={(e) =>
+                    setPrefs((p) => ({ ...p, daily_digest_enabled: e.target.checked }))
+                  }
+                  className="h-4 w-4 accent-blue-600"
+                />
+              </label>
+
+              {statusMsg ? (
+                <p className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md p-2.5">
+                  {statusMsg}
+                </p>
+              ) : null}
+
+              <Button type="submit" disabled={saving}>
+                <Save className="h-4 w-4 mr-1" />
+                {saving ? "Saving..." : "Save Preferences"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}`,
+          },
+        ],
+        testingSteps: [
+          "Open http://localhost:3000/settings, change Default Task Priority to `High`, click Save Preferences, refresh, and verify `High` stays selected.",
         ],
       },
       {
