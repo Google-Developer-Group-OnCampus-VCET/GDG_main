@@ -386,10 +386,10 @@ export const troubleshootingEntries: TroubleshootingEntry[] = [
     category: "API & CORS",
     title: "CORS policy blocked request from localhost:3000",
     symptoms: "Browser DevTools shows `Access to fetch at 'http://localhost:8000/...' from origin 'http://localhost:3000' has been blocked by CORS policy`.",
-    likelyCause: "`FRONTEND_ORIGIN` mismatch (e.g. `127.0.0.1:3000` vs `localhost:3000`), missing `CORSMiddleware`, or using `allow_origins=['*']` together with `allow_credentials=True`.",
+    likelyCause: "`FRONTEND_ORIGINS` mismatch (e.g. `127.0.0.1:3000` vs `localhost:3000`, or frontend running on port 3001/3002), missing `CORSMiddleware`, or using `allow_origins=['*']` together with `allow_credentials=True`.",
     steps: [
       "Always browse your frontend at `http://localhost:3000` (not `127.0.0.1:3000`).",
-      "In `backend/app/main.py`, verify `allow_origins=[settings.FRONTEND_ORIGIN]` (`http://localhost:3000`) and `allow_credentials=True`.",
+      "In `backend/app/main.py`, verify `allow_origins=settings.cors_origins` (including `http://localhost:3000` and `http://localhost:3001`) and `allow_credentials=True`.",
       "If FastAPI crashed with a 500 error before CORS headers were added, check the Uvicorn terminal traceback first!",
     ],
     verificationCommand: "curl -i -X OPTIONS http://localhost:8000/api/tasks -H \"Origin: http://localhost:3000\" -H \"Access-Control-Request-Method: GET\"",

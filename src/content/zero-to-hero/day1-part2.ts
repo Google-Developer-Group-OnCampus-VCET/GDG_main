@@ -14,7 +14,7 @@ export const day1Part2Modules: HandbookModule[] = [
     dayTag: "Day 1 · BUILD",
     title: "Backend Development (FastAPI + PyMongo Async)",
     shortExplanation:
-      "Build a production-structured Python FastAPI backend using virtual environments, Pydantic v2 validation, PyMongo's native AsyncMongoClient (no Motor), and interactive Swagger UI.",
+      "Build your Python FastAPI backend step by step: create the exact folder tree, verify FastAPI boots cleanly first, then add MongoDB Atlas and your REST API routers.",
     estimatedMinutes: 75,
     difficulty: "Beginner–Intermediate",
     prerequisites: ["Section 03 completed", "Python 3.11+ installed"],
@@ -22,48 +22,49 @@ export const day1Part2Modules: HandbookModule[] = [
     sections: [
       {
         id: "be-steps-1-to-4",
-        title: "Steps 1–4: Backend Folder, Virtual Environment & Dependencies",
+        title: "Steps 1–4: Create backend/, Activate .venv & Install Packages",
         badge: "required",
-        objective: "Isolate Python packages inside `backend/.venv` and install FastAPI + PyMongo Async.",
+        objective: "Set up an isolated Python virtual environment inside `expert-assistant/backend` and install FastAPI + PyMongo Async.",
         explanation: [
-          "A Python virtual environment (`.venv`) keeps your project's packages separate from system Python so versions never clash across projects.",
-          "Notice: We use PyMongo 4.9+ (`pymongo.AsyncMongoClient`) directly. Do NOT install `motor` — PyMongo now provides first-class native asyncio support.",
+          "Think of `.venv` as a private toolbox just for this project. Every time you open a NEW terminal for the backend, you must activate `.venv` first so `uvicorn` and `pymongo` are found.",
+          "Important: We use PyMongo 4.9+ (`pymongo.AsyncMongoClient`) directly. Do NOT install `motor` — PyMongo now has built-in async support.",
         ],
         commands: [
           {
-            label: "Steps 1–2: Create backend/ directory and Python virtual environment",
+            label: "Steps 1–2: Create backend/ folder and .venv inside expert-assistant/",
             windowsPowershell:
               "cd expert-assistant\nmkdir backend\ncd backend\npython -m venv .venv",
             windowsCmd:
               "cd expert-assistant && mkdir backend && cd backend && python -m venv .venv",
             macLinux:
               "cd expert-assistant && mkdir -p backend && cd backend && python3 -m venv .venv",
-            explanation: "Creates an isolated `.venv` folder inside `backend/`.",
-            expectedOutput: "(returns silently; `backend/.venv` directory now exists)",
+            explanation:
+              "Make sure you are inside `expert-assistant/` (next to `frontend/`), NOT inside `frontend/`!",
+            expectedOutput: "(completes quietly; `backend/.venv` folder now exists)",
           },
           {
-            label: "Step 3: Activate the Virtual Environment",
+            label: "Step 3: Activate the Virtual Environment (Run this in EVERY new backend terminal)",
             windowsPowershell: ".\\.venv\\Scripts\\Activate.ps1",
             windowsCmd: ".venv\\Scripts\\activate.bat",
             macLinux: "source .venv/bin/activate",
             explanation:
-              "Once activated, your terminal prompt shows `(.venv)` at the beginning. Always verify `(.venv)` is active before running `pip install` or `uvicorn`.",
+              "Look for `(.venv)` at the start of your prompt. If you do not see `(.venv)`, packages will install to the wrong place.",
             expectedOutput: "(.venv) PS D:\\expert-assistant\\backend>",
           },
           {
-            label: "Step 4: Install FastAPI, PyMongo Async, Auth & Upload packages",
+            label: "Step 4: Install FastAPI, PyMongo Async, Auth & Upload Packages",
             command:
               'pip install "fastapi[standard]" "pymongo>=4.9" pydantic-settings bcrypt pyjwt python-multipart\npip freeze > requirements.txt',
             explanation:
-              "`fastapi[standard]` includes Uvicorn and Pydantic v2. `pymongo>=4.9` provides `AsyncMongoClient`. `bcrypt` hashes passwords, `pyjwt` signs session JWTs, and `python-multipart` enables `UploadFile`.",
+              "Installs FastAPI + Uvicorn (`fastapi[standard]`), MongoDB async driver (`pymongo>=4.9`), `.env` loader (`pydantic-settings`), password hashing (`bcrypt`), JWT tokens (`pyjwt`), and file uploads (`python-multipart`).",
             expectedOutput: "Successfully installed fastapi pymongo pydantic-settings bcrypt pyjwt python-multipart ...",
           },
         ],
         troubleshooting: [
           {
             symptom: "PowerShell blocks Activate.ps1 with `running scripts is disabled on this system`",
-            cause: "Windows PowerShell default execution policy is Restricted.",
-            fix: "Run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` once in PowerShell, then retry `.\\.venv\\Scripts\\Activate.ps1`.",
+            cause: "Windows PowerShell blocks local `.ps1` scripts by default.",
+            fix: "Run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` once, then run `.\\.venv\\Scripts\\Activate.ps1` again.",
             verifyCommand: "Get-ExecutionPolicy -Scope CurrentUser",
           },
         ],
@@ -71,33 +72,49 @@ export const day1Part2Modules: HandbookModule[] = [
           "prompt-06-fastapi-project",
           "Prompt 06 — Creating & Structuring the FastAPI Project",
           "Use when setting up `backend/` or verifying your `.venv` and `requirements.txt`.",
-          "Guide me through setting up a clean `backend/` FastAPI project using Python 3.11+, `pymongo.AsyncMongoClient` (not Motor), and `pydantic-settings`. Explain why each folder (`app/core`, `app/db`, `app/schemas`, `app/models`, `app/services`, `app/routers`, `app/dependencies`) exists before writing code."
+          "Guide me through setting up a clean `backend/` FastAPI project using Python 3.11+, `pymongo.AsyncMongoClient` (not Motor), and `pydantic-settings`. Explain why each folder (`app/core`, `app/db`, `app/schemas`, `app/services`, `app/routers`) exists before writing code."
         ),
       },
       {
         id: "be-step-5-6",
-        title: "Steps 5–6: Clean Backend Architecture & Configuration",
+        title: "Steps 5–6: Create the Exact Folder Tree & Config Files",
         badge: "required",
-        objective: "Understand how `main.py`, core config, database, schemas, models, services, dependencies, and routers work together.",
+        objective: "Create every backend folder and `__init__.py` file in one command so Python imports never fail.",
         explanation: [
-          "Splitting code by responsibility prevents a 1,000-line `main.py` file and makes Day 2 AI tools and Day 4 security audits effortless:",
+          "90% of beginner FastAPI startup errors happen because a file was saved in the wrong folder or a folder is missing `__init__.py`. Run the command below inside `expert-assistant/backend` to create the exact folder tree cleanly:",
+        ],
+        commands: [
+          {
+            label: "Step 5: Create all app/ subfolders and __init__.py files",
+            windowsPowershell:
+              "mkdir app, app\\core, app\\db, app\\schemas, app\\services, app\\routers, uploads -Force | Out-Null\nNew-Item -ItemType File -Force app\\__init__.py, app\\core\\__init__.py, app\\db\\__init__.py, app\\schemas\\__init__.py, app\\services\\__init__.py, app\\routers\\__init__.py | Out-Null",
+            windowsCmd:
+              "mkdir app\\core app\\db app\\schemas app\\services app\\routers uploads && type nul > app\\__init__.py && type nul > app\\core\\__init__.py && type nul > app\\db\\__init__.py && type nul > app\\schemas\\__init__.py && type nul > app\\services\\__init__.py && type nul > app\\routers\\__init__.py",
+            macLinux:
+              "mkdir -p app/core app/db app/schemas app/services app/routers uploads && touch app/__init__.py app/core/__init__.py app/db/__init__.py app/schemas/__init__.py app/services/__init__.py app/routers/__init__.py",
+            explanation:
+              "Empty `__init__.py` files tell Python that `app`, `app.core`, `app.db`, `app.schemas`, `app.services`, and `app.routers` are importable packages.",
+            expectedOutput:
+              "Folder tree inside backend/: app/ (core, db, schemas, services, routers), uploads/, .venv/",
+          },
         ],
         bulletPoints: [
-          "`app/core/config.py`: Loads `.env` safely via `pydantic_settings.BaseSettings`.",
-          "`app/db/mongo.py`: Manages the shared `AsyncMongoClient` lifecycle and database handle.",
-          "`app/schemas/*.py`: Pydantic v2 request/response validation schemas (what enters and leaves the API).",
-          "`app/models/*.py`: Document serialization helpers converting MongoDB `_id` (`ObjectId`) into string `id`.",
-          "`app/services/*.py`: Business logic and MongoDB queries (e.g. `task_service.py`, `auth_service.py`).",
-          "`app/dependencies.py`: FastAPI `Depends()` functions like `get_current_user` reading the HttpOnly cookie.",
-          "`app/routers/*.py`: HTTP route handlers grouped by resource (`/api/auth`, `/api/tasks`, `/api/notes`, `/api/events`, `/api/documents`).",
-          "`app/main.py`: Creates the `FastAPI` instance, attaches CORS middleware, lifespan hook, and mounts all routers.",
+          "`backend/.env` -> Holds your secret MongoDB Atlas connection string (`MONGODB_URI`) and `JWT_SECRET_KEY`. Must sit directly inside `backend/`, NOT inside `backend/app/`!",
+          "`app/core/config.py` -> Reads `backend/.env` safely so any file can use `settings.MONGODB_URI`.",
+          "`app/db/mongo.py` -> Connects to MongoDB Atlas once when FastAPI starts and closes cleanly on shutdown.",
+          "`app/schemas/*.py` -> Validates incoming JSON from the frontend before it touches the database.",
+          "`app/services/*.py` -> Helper logic like password hashing and JWT token signing.",
+          "`app/dependencies.py` -> Checks the user's `HttpOnly` cookie on every protected route.",
+          "`app/routers/*.py` -> API endpoints (`/api/auth`, `/api/tasks`, `/api/notes`, `/api/events`, `/api/preferences`, `/api/documents`).",
+          "`app/main.py` -> Entry point that combines CORS + database + all routers.",
         ],
         codeBlocks: [
           {
             filename: "backend/app/core/config.py",
             language: "python",
             badge: "required",
-            description: "Typed environment configuration using `pydantic-settings`.",
+            description:
+              "Reads `backend/.env`. Supports both `http://localhost:3000` and `http://localhost:3001` by default so CORS works even if Next.js picks port 3001.",
             code: `from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -105,12 +122,16 @@ class Settings(BaseSettings):
     APP_NAME: str = "Expert Assistant API"
     MONGODB_URI: str
     MONGODB_DB_NAME: str = "expert_assistant"
-    JWT_SECRET_KEY: str
+    JWT_SECRET_KEY: str = "change-me-in-env-32-chars-minimum"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
-    FRONTEND_ORIGIN: str = "http://localhost:3000"
+    FRONTEND_ORIGINS: str = "http://localhost:3000,http://localhost:3001"
     UPLOAD_DIR: str = "uploads"
-    COOKIE_SECURE: bool = False  # Set True in HTTPS production (Day 3)
+    COOKIE_SECURE: bool = False  # Keep False on http://localhost; True on HTTPS (Day 3)
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.FRONTEND_ORIGINS.split(",") if o.strip()]
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
@@ -118,32 +139,40 @@ class Settings(BaseSettings):
 settings = Settings()`,
           },
           {
-            filename: "backend/.env.example",
+            filename: "backend/.env",
             language: "dotenv",
             badge: "required",
-            description: "Copy this to `backend/.env` and fill in your real MongoDB Atlas URI and random secret.",
+            description:
+              "Create this file directly inside `backend/.env` (NOT `.env.txt`!). Replace `<db_user>`, `<db_password>`, and `<cluster>` in Section 06 with your real MongoDB Atlas values.",
             code: `MONGODB_URI=mongodb+srv://<db_user>:<db_password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 MONGODB_DB_NAME=expert_assistant
-JWT_SECRET_KEY=replace-with-32-byte-random-hex-string
-FRONTEND_ORIGIN=http://localhost:3000
+JWT_SECRET_KEY=gdg-vcet-day1-super-secret-jwt-key-2026
+FRONTEND_ORIGINS=http://localhost:3000,http://localhost:3001
 COOKIE_SECURE=false`,
           },
         ],
       },
       {
         id: "be-step-7-to-9",
-        title: "Steps 7–9: PyMongo Async Connection & Health-Check Endpoint",
+        title: "Steps 7–9: PyMongo Async Database Layer & Safe Health Check",
         badge: "required",
-        objective: "Connect FastAPI to MongoDB Atlas using `AsyncMongoClient` and verify `/api/health`.",
+        objective: "Connect FastAPI to MongoDB Atlas using `AsyncMongoClient` and build `/api/health` with clear diagnostics.",
         explanation: [
-          "We initialize one shared `AsyncMongoClient` inside FastAPI's `lifespan` context manager and verify connectivity with `await client.admin.command('ping')`.",
+          "Before building tasks or notes, we create `app/db/mongo.py` and `app/main.py` with one job: start FastAPI, ping MongoDB Atlas, and tell you clearly at `http://localhost:8000/api/health` whether the database is connected.",
+          "Notice: If MongoDB Atlas credentials or IP access aren't ready yet, this code logs a clear warning instead of crashing silently, and `/api/health` tells you the exact error!",
         ],
+        callout: {
+          tone: "info",
+          title: "Do Section 06 Before Testing Database Connection",
+          body: "Make sure you complete Section 06 (creating your MongoDB Atlas cluster and pasting your real `MONGODB_URI` into `backend/.env`) before expecting `\"database\": \"connected\"`.",
+        },
         codeBlocks: [
           {
             filename: "backend/app/db/mongo.py",
             language: "python",
             badge: "required",
-            description: "Async MongoDB connection manager using native `pymongo.AsyncMongoClient` (NOT Motor).",
+            description:
+              "Async MongoDB connection manager using native `pymongo.AsyncMongoClient` (NOT Motor).",
             code: `from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from app.core.config import settings
@@ -152,15 +181,27 @@ from app.core.config import settings
 class MongoManager:
     client: AsyncMongoClient | None = None
     db: AsyncDatabase | None = None
+    last_error: str | None = None
 
 
 mongo = MongoManager()
 
 
 async def connect_to_mongo() -> None:
-    mongo.client = AsyncMongoClient(settings.MONGODB_URI)
-    mongo.db = mongo.client[settings.MONGODB_DB_NAME]
-    await mongo.client.admin.command("ping")
+    if "<db_password>" in settings.MONGODB_URI or "<cluster>" in settings.MONGODB_URI:
+        mongo.last_error = "Placeholder MONGODB_URI detected in backend/.env. Replace it with your Atlas URI."
+        print(f"[WARNING] {mongo.last_error}")
+        return
+
+    try:
+        mongo.client = AsyncMongoClient(settings.MONGODB_URI, serverSelectionTimeoutMS=5000)
+        mongo.db = mongo.client[settings.MONGODB_DB_NAME]
+        await mongo.client.admin.command("ping")
+        mongo.last_error = None
+        print("[OK] Connected to MongoDB Atlas!")
+    except Exception as exc:
+        mongo.last_error = str(exc)
+        print(f"[ERROR] MongoDB connection failed: {mongo.last_error}")
 
 
 async def close_mongo_connection() -> None:
@@ -172,14 +213,17 @@ async def close_mongo_connection() -> None:
 
 def get_db() -> AsyncDatabase:
     if mongo.db is None:
-        raise RuntimeError("Database connection is not initialized.")
+        raise RuntimeError(
+            mongo.last_error or "Database is not connected. Check backend/.env MONGODB_URI."
+        )
     return mongo.db`,
           },
           {
             filename: "backend/app/main.py",
             language: "python",
             badge: "required",
-            description: "FastAPI entry point with lifespan hook, explicit CORS origin, and `/api/health`.",
+            description:
+              "Starter `main.py` for testing `/api/health` and Swagger UI first. (We add the other routers at the end of Step 16.)",
             code: `from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -198,7 +242,7 @@ app = FastAPI(title=settings.APP_NAME, version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_ORIGIN],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
@@ -207,39 +251,54 @@ app.add_middleware(
 
 @app.get("/api/health", tags=["Health"])
 async def health_check():
-    await mongo.client.admin.command("ping")
-    return {"status": "ok", "database": "connected"}`,
+    if mongo.client is None:
+        return {
+            "status": "degraded",
+            "database": "disconnected",
+            "detail": mongo.last_error or "MongoDB client not initialized.",
+        }
+    try:
+        await mongo.client.admin.command("ping")
+        return {"status": "ok", "database": "connected"}
+    except Exception as exc:
+        return {
+            "status": "degraded",
+            "database": "error",
+            "detail": str(exc),
+        }`,
           },
         ],
         commands: [
           {
-            label: "Start the FastAPI development server",
+            label: "Start the FastAPI server from inside backend/ (with .venv active)",
             command: "uvicorn app.main:app --reload --port 8000",
             explanation:
-              "`--reload` restarts automatically whenever you edit a Python file. Open http://localhost:8000/docs for interactive Swagger UI.",
+              "Once started, open http://localhost:8000/api/health and http://localhost:8000/docs in your browser.",
             expectedOutput:
-              "INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)\nINFO:     Application startup complete.",
+              "INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)\n[OK] Connected to MongoDB Atlas!",
           },
         ],
         testingSteps: [
-          "Open http://localhost:8000/api/health in your browser — expected JSON: `{\"status\":\"ok\",\"database\":\"connected\"}`.",
-          "Open http://localhost:8000/docs to verify Swagger UI loads.",
+          "1. Open http://localhost:8000/api/health in your browser.",
+          "2. If `database` says `\"connected\"`, your backend + MongoDB Atlas setup is 100% working!",
+          "3. If `database` says `\"disconnected\"` or `\"error\"`, read the `detail` message right in the browser and follow Section 06 to fix your Atlas URI or IP access.",
+          "4. Open http://localhost:8000/docs to verify Swagger UI loads.",
         ],
         aiPrompt: createMentorPrompt(
           "prompt-09-pymongo-async",
           "Prompt 09 — Connecting MongoDB Using PyMongo Async",
-          "Use if MongoDB connection fails or you need help creating indexes with `AsyncMongoClient`.",
-          "Inspect `backend/app/db/mongo.py` and `backend/app/main.py`. Explain how `pymongo.AsyncMongoClient` differs from the legacy `motor` library, and guide me to add a unique index on `users.email` during startup."
+          "Use if `/api/health` shows `disconnected` or you need help creating indexes with `AsyncMongoClient`.",
+          "Inspect `backend/app/db/mongo.py` and `backend/app/main.py`. Explain how `pymongo.AsyncMongoClient` differs from the legacy `motor` library, and help me diagnose why `/api/health` returned: [PASTE /api/health JSON]."
         ),
       },
       {
         id: "be-step-10-to-16",
         title: "Steps 10–16: Schemas, CRUD Routers, Auth, Validation & Uploads",
         badge: "required",
-        objective: "Implement Pydantic schemas and protected endpoints for Tasks, Notes, Events, Categories, Preferences, Auth, and File Uploads.",
+        objective: "Add the complete Pydantic schemas and protected endpoints for Tasks, Notes, Events, Preferences, Auth, and File Uploads.",
         explanation: [
-          "Every user-owned route (`tasks`, `notes`, `events`, `categories`, `preferences`, `documents`) uses `current_user: dict = Depends(get_current_user)` so only authenticated users can access data, and every MongoDB query filters by `owner_id: current_user['id']`.",
-          "Invalid ObjectIds or missing records raise explicit `HTTPException(status_code=400)` or `HTTPException(status_code=404)` instead of crashing with a 500 error.",
+          "Now that FastAPI + MongoDB are talking, create these router files inside `backend/app/routers/` (plus the Auth files in Section 09 and Documents router in Section 10), then update `backend/app/main.py` at the bottom of this step to mount all routers.",
+          "Every route uses `current_user: dict = Depends(get_current_user)` so only logged-in users can read/write data, and every query filters by `owner_id: current_user['id']`.",
         ],
         codeBlocks: [
           {
@@ -653,10 +712,11 @@ async def update_preferences(
     }`,
           },
           {
-            filename: "backend/app/main.py (updated with all routers)",
+            filename: "backend/app/main.py (final version with all routers)",
             language: "python",
             badge: "required",
-            description: "Mount every router inside `backend/app/main.py` once created.",
+            description:
+              "Update `backend/app/main.py` with this final version once you have also created `auth.py` (Section 09) and `documents.py` (Section 10).",
             code: `from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -676,7 +736,7 @@ app = FastAPI(title=settings.APP_NAME, version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.FRONTEND_ORIGIN],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization"],
@@ -692,28 +752,41 @@ app.include_router(documents.router)
 
 @app.get("/api/health", tags=["Health"])
 async def health_check():
-    await mongo.client.admin.command("ping")
-    return {"status": "ok", "database": "connected"}`,
+    if mongo.client is None:
+        return {
+            "status": "degraded",
+            "database": "disconnected",
+            "detail": mongo.last_error or "MongoDB client not initialized.",
+        }
+    try:
+        await mongo.client.admin.command("ping")
+        return {"status": "ok", "database": "connected"}
+    except Exception as exc:
+        return {
+            "status": "degraded",
+            "database": "error",
+            "detail": str(exc),
+        }`,
           },
         ],
         testingSteps: [
-          "Mount `tasks.router`, `auth.router`, `notes.router`, `events.router`, `categories.router`, `preferences.router`, and `documents.router` in `backend/app/main.py` using `app.include_router(...)`.",
-          "Open Swagger UI at http://localhost:8000/docs.",
-          "Call `POST /api/auth/register` or `POST /api/auth/login` in Swagger UI first — the browser automatically stores the HttpOnly `access_token` cookie for subsequent `GET /api/tasks` and `POST /api/tasks` calls.",
+          "1. Make sure you also copied `auth_service.py`, `dependencies.py`, and `routers/auth.py` from Section 09, plus `routers/documents.py` from Section 10.",
+          "2. Restart or check Uvicorn (`uvicorn app.main:app --reload --port 8000`).",
+          "3. Open http://localhost:8000/docs and confirm all sections (`Authentication`, `Tasks`, `Notes`, `Events`, `Preferences`, `Documents`) appear.",
         ],
         aiPrompt: createMentorPrompt(
           "prompt-10-crud-endpoints",
           "Prompt 10 — Creating CRUD Endpoints for Notes & Events",
-          "Use after completing `tasks.py` to build `notes.py`, `events.py`, and `categories.py` consistently.",
-          "Inspect `backend/app/routers/tasks.py` and `backend/app/schemas/task.py`. Guide me step by step to create matching Pydantic schemas and FastAPI CRUD routers for `notes` (`/api/notes`) and `events` (`/api/events`) using `pymongo.AsyncMongoClient` and `owner_id` filtering."
+          "Use if one of your FastAPI routers fails to import or returns a 422/500 error.",
+          "Inspect `backend/app/routers/tasks.py` and `backend/app/main.py`. Explain why one of my routes is returning an ImportError or 422 validation error, and walk me through fixing it one step at a time."
         ),
       },
     ],
     checklist: [
-      { id: "s05-venv", label: "Created and activated `backend/.venv` and installed dependencies without Motor" },
+      { id: "s05-venv", label: "Created `backend/.venv`, activated it (`(.venv)` visible), and installed packages without Motor" },
+      { id: "s05-tree", label: "Created `app/` subfolders with `__init__.py` and `backend/.env`" },
       { id: "s05-health", label: "`GET /api/health` returns `{\"status\":\"ok\",\"database\":\"connected\"}`" },
-      { id: "s05-crud", label: "Implemented Pydantic schemas and CRUD routers for Tasks, Notes, Events, Categories, Preferences" },
-      { id: "s05-swagger", label: "Tested endpoints via Swagger UI at http://localhost:8000/docs" },
+      { id: "s05-swagger", label: "All routers mounted and visible in Swagger UI at http://localhost:8000/docs" },
     ],
   },
 
@@ -727,42 +800,68 @@ async def health_check():
     sectionNumber: "06",
     group: "day-1",
     dayTag: "Day 1 · BUILD",
-    title: "Database Setup (MongoDB Atlas)",
+    title: "Database Setup (Simple Step-by-Step MongoDB Atlas Guide)",
     shortExplanation:
-      "Learn MongoDB fundamentals from scratch, provision a free MongoDB Atlas M0 cluster, configure network & user access, and design all 8 Expert Assistant collections safely.",
+      "Follow this foolproof 6-step MongoDB Atlas setup, fix the 3 most common connection-string mistakes, and test your database connection in 10 seconds.",
     estimatedMinutes: 25,
     difficulty: "Beginner",
-    prerequisites: ["MongoDB Atlas account", "Section 05 backend config ready"],
+    prerequisites: ["MongoDB Atlas account", "Section 05 Steps 1–6 completed"],
     implementationStatus: "required",
     sections: [
       {
         id: "db-fundamentals",
-        title: "MongoDB Fundamentals & Atlas Setup",
+        title: "Step-by-Step MongoDB Atlas Connection (6 Simple Steps)",
         badge: "required",
-        objective: "Understand databases, collections, documents, and secure Atlas connection strings.",
+        objective: "Get a verified `MONGODB_URI` working in `backend/.env` without auth or firewall errors.",
         explanation: [
-          "A **database** (`expert_assistant`) is the top-level container for your application's data. Inside it are **collections** (similar to SQL tables, e.g., `tasks`, `notes`, `users`), and each collection holds **documents** (JSON-like BSON objects with flexible fields and a unique `_id`).",
-          "**MongoDB Atlas** hosts your MongoDB cluster in the cloud with automated TLS encryption, backups, and a visual Data Explorer.",
+          "Think of MongoDB like a filing cabinet: **Database** (`expert_assistant`) = the cabinet, **Collections** (`tasks`, `notes`, `users`) = folders inside it, **Documents** = individual JSON sheets inside each folder.",
+          "Follow these 6 exact steps in MongoDB Atlas (https://cloud.mongodb.com):",
         ],
         bulletPoints: [
-          "1. Log in to https://cloud.mongodb.com -> Create a free **M0** cluster (region: Mumbai `ap-south-1` for lowest latency).",
-          "2. Under **Database Access**, create a dedicated app user (e.g. `expert_app`) with a strong alphanumeric password (avoid `@`, `:`, `/` in passwords or URL-encode them).",
-          "3. Under **Network Access**, add your current IP (or `0.0.0.0/0` temporarily during campus lab Wi-Fi switching, and restrict it in production).",
-          "4. Click **Connect -> Drivers -> Python 3.11+** and copy the `mongodb+srv://...` connection string into `backend/.env` as `MONGODB_URI`.",
+          "Step 1 — Create Cluster: Click **+ Create** -> choose **M0 (Free)** -> Provider **AWS** -> Region **Mumbai (ap-south-1)** -> click **Create Deployment**.",
+          "Step 2 — Create Database User (IMPORTANT): Go to **Security -> Database Access -> Add New Database User**. Username: `expert_app`. Password: use **ONLY letters and numbers** (example: `ExpertApp2026`). Avoid `@`, `#`, `:`, `/` in the password—special characters break `mongodb+srv://` URLs!",
+          "Step 3 — Allow Network Access (Most Common Fix!): Go to **Security -> Network Access -> Add IP Address -> Allow Access From Anywhere (`0.0.0.0/0`)** -> Confirm. Wait ~30 seconds until status says **Active**.",
+          "Step 4 — Get Connection String: Go back to **Database -> Connect -> Drivers -> Python (3.12 or later)** and copy the URI.",
+          "Step 5 — Paste & Clean the URI in `backend/.env`: Replace `<db_password>` (INCLUDING the `<` and `>` angle brackets!) with your password from Step 2. Example: `MONGODB_URI=mongodb+srv://expert_app:ExpertApp2026@cluster0.abcde.mongodb.net/?retryWrites=true&w=majority`.",
+          "Step 6 — Run the 10-second connection test command below before running the full app!",
+        ],
+        commands: [
+          {
+            label: "10-Second MongoDB Connection Test (Run inside backend/ with .venv active)",
+            windowsPowershell:
+              'python -c "import asyncio; from app.db.mongo import connect_to_mongo, mongo; asyncio.run(connect_to_mongo()); print(\'SUCCESS\' if mongo.last_error is None else mongo.last_error)"',
+            macLinux:
+              'python -c "import asyncio; from app.db.mongo import connect_to_mongo, mongo; asyncio.run(connect_to_mongo()); print(\'SUCCESS\' if mongo.last_error is None else mongo.last_error)"',
+            explanation:
+              "Tests your exact `backend/.env` and `app/db/mongo.py` directly. If it prints `SUCCESS`, your database connection is 100% ready!",
+            expectedOutput: "[OK] Connected to MongoDB Atlas!\nSUCCESS",
+          },
+        ],
+        troubleshooting: [
+          {
+            symptom: "bad auth : authentication failed",
+            cause: "You left `<` `>` around `<db_password>`, used your MongoDB website login password instead of your Database User password, or used special characters like `@`.",
+            fix: "Go to Atlas -> Database Access -> Edit `expert_app` -> Reset password to letters+numbers only (e.g. `ExpertApp2026`), update `backend/.env` with no `< >` brackets, and re-run the test.",
+          },
+          {
+            symptom: "ServerSelectionTimeoutError / timed out",
+            cause: "IP `0.0.0.0/0` is not Active in Atlas Network Access, OR college Wi-Fi blocks MongoDB port `27017`.",
+            fix: "1) Verify `0.0.0.0/0` is Active under Atlas -> Network Access. 2) If on campus Wi-Fi and it still times out, switch to your phone's mobile hotspot!",
+          },
         ],
         callout: {
           tone: "danger",
           title: "Authorization & Credential Rules",
-          body: "1) Never expose `MONGODB_URI` in `frontend/.env.local` or browser code. 2) Every user-owned document MUST store `owner_id` set from the server-verified user session — NEVER trust an `owner_id` or `user_id` sent in the request JSON from the browser.",
+          body: "1) Never put `MONGODB_URI` in `frontend/.env.local`. 2) Every user-owned document stores `owner_id` set from the server-verified cookie — never trust a user ID sent by the browser.",
         },
       },
       {
         id: "db-collections",
         title: "Proposed Collections & Document Schemas (8 Collections)",
         badge: "required",
-        objective: "Review the exact field contracts for all 8 Expert Assistant collections.",
+        objective: "Understand what gets stored in MongoDB Atlas automatically when your API runs.",
         explanation: [
-          "MongoDB creates collections automatically on first insert, but agreeing on exact field names across the Web Team and AI Team prevents integration bugs on Day 2.",
+          "You do NOT need to manually create collections in MongoDB Atlas—MongoDB creates each collection automatically the very first time FastAPI inserts a document into it.",
         ],
         collections: [
           {
@@ -898,9 +997,9 @@ async def health_check():
       },
     ],
     checklist: [
-      { id: "s06-cluster", label: "Provisioned MongoDB Atlas M0 cluster & database user" },
-      { id: "s06-uri", label: "Saved `MONGODB_URI` inside `backend/.env` (excluded from Git)" },
-      { id: "s06-schemas", label: "Reviewed all 8 collections and verified `owner_id` isolation rule" },
+      { id: "s06-cluster", label: "Created MongoDB Atlas M0 cluster, alphanumeric DB user, and `0.0.0.0/0` Network Access" },
+      { id: "s06-uri", label: "Saved clean `MONGODB_URI` (no `< >` brackets) in `backend/.env`" },
+      { id: "s06-ping", label: "Connection test printed `SUCCESS` (`GET /api/health` -> `connected`)" },
     ],
   },
 
@@ -945,7 +1044,7 @@ async def health_check():
         badge: "required",
         objective: "Keep frontend `apiFetch` calls and backend FastAPI routers 100% synchronized.",
         explanation: [
-          "The table below is our proposed workshop contract. Every path, method, and payload must match your FastAPI implementation in `backend/app/routers/`.",
+          "The table below is our proposed workshop contract. Every path, method, and payload matches the frontend code in Section 04 and the FastAPI routers in Section 05.",
         ],
         apiEndpoints: [
           {
@@ -1028,7 +1127,7 @@ async def health_check():
             method: "GET",
             path: "/api/notes",
             authRequired: true,
-            summary: "List user notes (supports optional ?q= search)",
+            summary: "List user notes",
             responseExample: '[{"id":"...","title":"...","content":"...","tags":[]}]',
             statusCodes: "200, 401",
           },
@@ -1094,43 +1193,9 @@ async def health_check():
           },
           {
             method: "GET",
-            path: "/api/categories",
-            authRequired: true,
-            summary: "List user categories",
-            responseExample: '[{"id":"...","name":"Study","color":"#1a73e8"}]',
-            statusCodes: "200, 401",
-          },
-          {
-            method: "POST",
-            path: "/api/categories",
-            authRequired: true,
-            summary: "Create a category",
-            requestBody: '{"name":"Study","color":"#1a73e8"}',
-            responseExample: '{"id":"...","name":"Study"}',
-            statusCodes: "201, 401, 422",
-          },
-          {
-            method: "PATCH",
-            path: "/api/categories/{id}",
-            authRequired: true,
-            summary: "Update a category",
-            requestBody: '{"name":"Labs"}',
-            responseExample: '{"id":"...","name":"Labs"}',
-            statusCodes: "200, 400, 401, 404",
-          },
-          {
-            method: "DELETE",
-            path: "/api/categories/{id}",
-            authRequired: true,
-            summary: "Delete a category",
-            responseExample: "(204 No Content)",
-            statusCodes: "204, 400, 401, 404",
-          },
-          {
-            method: "GET",
             path: "/api/preferences",
             authRequired: true,
-            summary: "Fetch user preferences (auto-creates defaults on first call)",
+            summary: "Fetch user preferences (auto-returns defaults on first call)",
             responseExample: '{"theme":"light","compact_mode":false,"default_task_priority":"medium"}',
             statusCodes: "200, 401",
           },
@@ -1185,32 +1250,37 @@ async def health_check():
     sectionNumber: "08",
     group: "day-1",
     dayTag: "Day 1 · BUILD",
-    title: "Frontend & Backend Integration",
+    title: "Frontend & Backend Integration (Simple 4-Check Checklist)",
     shortExplanation:
-      "Run Next.js and FastAPI side by side, configure CORS correctly for HttpOnly cookies, and complete an end-to-end task creation exercise persisted in MongoDB Atlas.",
+      "Connect Next.js to FastAPI cleanly in 4 simple checks—no guessing why `fetch` failed, no CORS surprises, and instant verification.",
     estimatedMinutes: 30,
     difficulty: "Beginner–Intermediate",
-    prerequisites: ["Section 04, 05, 06, and 09 (or basic auth cookie) configured"],
+    prerequisites: ["Section 04, 05, 06, and 09 configured"],
     implementationStatus: "required",
     sections: [
       {
         id: "integration-flow",
-        title: "End-to-End Request Flow & Dual-Server Setup",
+        title: "4 Rules That Make Frontend ↔ Backend Always Work",
         badge: "required",
-        objective: "Connect Next.js (port 3000) to FastAPI (port 8000) and MongoDB Atlas.",
+        objective: "Avoid the 4 exact mistakes that break Frontend-to-Backend connections.",
         explanation: [
-          "Because your Next.js app runs on `http://localhost:3000` and FastAPI runs on `http://localhost:8000`, browsers treat them as two different origins (different port numbers!).",
-          "To allow authenticated browser requests across origins, TWO things must match: 1) Next.js `fetch` sends `credentials: 'include'`, and 2) FastAPI `CORSMiddleware` sets `allow_origins=['http://localhost:3000']` (never `'*'`) AND `allow_credentials=True`.",
+          "Your Frontend (`localhost:3000`) and Backend (`localhost:8000`) are two separate programs running in two separate terminals. For them to talk cleanly:",
+        ],
+        bulletPoints: [
+          "Rule 1 — Both Terminals Must Stay Running: Terminal 1 runs `uvicorn app.main:app --reload --port 8000` (inside `backend/` with `(.venv)` active). Terminal 2 runs `npm run dev` (inside `frontend/`).",
+          "Rule 2 — Check `frontend/.env.local`: Must contain `NEXT_PUBLIC_API_URL=http://localhost:8000` (NO trailing `/`, NO quotes). Whenever you edit `.env.local`, press `Ctrl+C` and restart `npm run dev`!",
+          "Rule 3 — Always Use `localhost`, Never `127.0.0.1`: Open `http://localhost:3000` in Chrome/Edge (NOT `http://127.0.0.1:3000`). If your browser is on `127.0.0.1` while cookies/CORS are set for `localhost`, the browser blocks cookies!",
+          "Rule 4 — Sign In First at `/auth`: Every `/api/tasks`, `/api/notes`, `/api/events`, and `/api/preferences` call requires you to register/login at `http://localhost:3000/auth` first so your browser holds the `access_token` cookie.",
         ],
         diagram: {
           caption: "Live Integration Pipeline — Task Creation",
-          flowAscii: `User clicks "Add Task" in Next.js (/tasks)
+          flowAscii: `User clicks "Add" in Next.js (http://localhost:3000/tasks)
       |
       v
 Next.js frontend (lib/api.ts -> POST http://localhost:8000/api/tasks, credentials: "include")
       |
       v
-FastAPI CORSMiddleware validates Origin: http://localhost:3000
+FastAPI CORSMiddleware validates Origin (http://localhost:3000 or 3001)
       |
       v
 FastAPI Dependency (get_current_user) verifies HttpOnly access_token cookie
@@ -1222,10 +1292,7 @@ Pydantic v2 validates JSON body -> TaskCreate
 PyMongo Async inserts document into MongoDB Atlas (tasks collection with owner_id)
       |
       v
-FastAPI returns 201 Created JSON (TaskOut)
-      |
-      v
-Next.js updates React state & renders new Task card immediately`,
+FastAPI returns 201 Created JSON -> Next.js updates list immediately`,
         },
         commands: [
           {
@@ -1234,14 +1301,45 @@ Next.js updates React state & renders new Task card immediately`,
               "cd expert-assistant\\backend\n.\\.venv\\Scripts\\Activate.ps1\nuvicorn app.main:app --reload --port 8000",
             macLinux:
               "cd expert-assistant/backend && source .venv/bin/activate && uvicorn app.main:app --reload --port 8000",
-            explanation: "Keep Terminal 1 running throughout your development session.",
-            expectedOutput: "Uvicorn running on http://127.0.0.1:8000",
+            explanation: "Keep Terminal 1 running. Verify http://localhost:8000/api/health shows `\"database\": \"connected\"`.",
+            expectedOutput: "Uvicorn running on http://127.0.0.1:8000\n[OK] Connected to MongoDB Atlas!",
           },
           {
             label: "Terminal 2 — Run Next.js Frontend (port 3000)",
             command: "cd expert-assistant/frontend\nnpm run dev",
-            explanation: "Keep Terminal 2 running in a second VS Code split terminal.",
+            explanation: "Keep Terminal 2 running in a second split terminal. Note the Local URL printed (usually http://localhost:3000).",
             expectedOutput: "▲ Next.js 16.x — Local: http://localhost:3000",
+          },
+        ],
+      },
+      {
+        id: "connection-smoke-test",
+        title: "30-Second Connection Smoke Test (Before Testing Forms)",
+        badge: "required",
+        objective: "Confirm the browser on `localhost:3000` can reach FastAPI on `localhost:8000` without CORS errors.",
+        explanation: [
+          "Before clicking around forms, test the connection directly in your browser's DevTools Console (`F12 -> Console` tab) on `http://localhost:3000`:",
+        ],
+        commands: [
+          {
+            label: "Paste into Chrome DevTools Console on http://localhost:3000",
+            command:
+              'fetch("http://localhost:8000/api/health", { credentials: "include" }).then(r => r.json()).then(console.log).catch(console.error)',
+            explanation:
+              "If this prints `{status: 'ok', database: 'connected'}`, your Frontend, CORS, Backend, and MongoDB Atlas are ALL connected!",
+            expectedOutput: "{status: 'ok', database: 'connected'}",
+          },
+        ],
+        troubleshooting: [
+          {
+            symptom: "Console prints `Failed to fetch` or `CORS policy` error",
+            cause: "Either FastAPI isn't running on port 8000, OR your Next.js URL (e.g. port 3002) isn't listed in `FRONTEND_ORIGINS` inside `backend/.env`.",
+            fix: "Check Terminal 1 is running on port 8000, and make sure the exact browser URL (e.g. `http://localhost:3000`) is inside `FRONTEND_ORIGINS` in `backend/.env`.",
+          },
+          {
+            symptom: "Console works, `/tasks` says `Please sign in at /auth`",
+            cause: "You haven't registered/logged in yet, or `COOKIE_SECURE=true` is set in `backend/.env`.",
+            fix: "Set `COOKIE_SECURE=false` in `backend/.env`, restart Uvicorn, then go to `http://localhost:3000/auth` and register an account.",
           },
         ],
       },
@@ -1251,32 +1349,30 @@ Next.js updates React state & renders new Task card immediately`,
         badge: "required",
         objective: "Prove that a task created in Next.js survives a hard browser refresh via MongoDB Atlas.",
         explanation: [
-          "Follow these 10 steps carefully with Chrome/Edge DevTools (`F12 -> Network` tab) open:",
+          "Follow these steps with Chrome/Edge DevTools (`F12 -> Network` tab) open:",
         ],
         testingSteps: [
-          "1. Confirm Terminal 1 (`localhost:8000/api/health`) and Terminal 2 (`localhost:3000`) are both running.",
-          "2. Confirm `frontend/.env.local` contains `NEXT_PUBLIC_API_URL=http://localhost:8000` (restart `npm run dev` if you edited `.env.local`).",
-          "3. Open `http://localhost:3000/auth` and register or sign in so the browser holds the HttpOnly `access_token` cookie.",
-          "4. Navigate to `http://localhost:3000/tasks`. Observe the `GET /api/tasks` call in DevTools Network returning `200 OK`.",
-          "5. Type a task title (e.g. `Verify Day 1 MongoDB persistence`), choose `High` priority, and click **Add Task**.",
-          "6. Inspect the `POST /api/tasks` request in DevTools Network: Status `201 Created`, Response JSON includes `id` and `owner_id`.",
-          "7. Confirm the task appears in the UI list.",
-          "8. Press `Ctrl + R` (or `Cmd + R`) to hard-refresh the browser page.",
-          "9. Confirm the task reappears from `GET /api/tasks` — proving it was fetched from MongoDB Atlas, not just React memory!",
-          "10. (Bonus) Open MongoDB Atlas -> Browse Collections -> `expert_assistant.tasks` to see your document in the cloud.",
+          "1. Confirm Terminal 1 (`localhost:8000/api/health` -> connected) and Terminal 2 (`localhost:3000`) are both running.",
+          "2. Open `http://localhost:3000/auth` and register a new user account (e.g. `student@vcet.edu.in`). You will be redirected to `/`.",
+          "3. Click **Tasks** in the sidebar (`http://localhost:3000/tasks`). Observe `GET /api/tasks` returning `200 OK` in DevTools Network.",
+          "4. Type `Verify Day 1 MongoDB persistence`, pick `High` priority, and click **Add**.",
+          "5. Inspect `POST /api/tasks` in DevTools Network: Status `201 Created`, Response JSON includes `id` and `owner_id`.",
+          "6. Press `Ctrl + R` (or `Cmd + R`) to hard-refresh the page.",
+          "7. Confirm your task reappears from MongoDB Atlas!",
+          "8. Repeat quickly on **Notes** (`/notes`), **Calendar** (`/events`), and **Settings** (`/settings`) to verify all 4 screens work end-to-end.",
         ],
         aiPrompt: createMentorPrompt(
           "prompt-12-13-connect-cors",
           "Prompt 12 & 13 — Connecting Frontend & Backend + Debugging CORS",
-          "Use if `fetch` from `localhost:3000` to `localhost:8000` throws a CORS or Network Error.",
-          "My Next.js frontend on `http://localhost:3000` is failing to call FastAPI on `http://localhost:8000` with `credentials: 'include'`. Inspect `frontend/lib/api.ts`, `frontend/.env.local`, and `backend/app/main.py` CORS middleware, explain why browsers block wildcard `*` origins when cookies are enabled, and guide me to fix it."
+          "Use if `fetch` from `localhost:3000` to `localhost:8000` throws a CORS, 401, or Network Error.",
+          "My Next.js frontend on `http://localhost:3000` is failing to call FastAPI on `http://localhost:8000` with `credentials: 'include'`. Here is the exact error from Chrome DevTools Console/Network: [PASTE ERROR]. Inspect `frontend/lib/api.ts`, `frontend/.env.local`, `backend/.env`, and `backend/app/main.py` CORS middleware, explain what caused it, and guide me to fix it."
         ),
       },
     ],
     checklist: [
-      { id: "s08-both-running", label: "Frontend (3000) and Backend (8000) running concurrently" },
-      { id: "s08-cors", label: "CORS configured with explicit origin and `allow_credentials=True`" },
-      { id: "s08-persist", label: "Created task in UI, refreshed page, and verified persistence from MongoDB" },
+      { id: "s08-both-running", label: "Frontend (3000) and Backend (8000) running in separate terminals" },
+      { id: "s08-smoke", label: "DevTools Console `fetch('http://localhost:8000/api/health')` returned `{status: 'ok', database: 'connected'}`" },
+      { id: "s08-persist", label: "Signed in at `/auth`, created task in `/tasks`, refreshed page, and verified persistence from MongoDB" },
     ],
   },
 ];
