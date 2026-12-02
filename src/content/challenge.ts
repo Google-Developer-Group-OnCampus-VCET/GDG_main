@@ -37,7 +37,7 @@ export interface ChallengeTechOption {
  * Set this to the external registration / submission portal URL when ready.
  * While empty (""), the bottom CTA button remains locked ("Locked for now").
  */
-export const CHALLENGE_PORTAL_URL = "";
+export const CHALLENGE_PORTAL_URL = "https://forms.gle/jZaEh8n4NYMNFtok6";
 
 export const CHALLENGE_CONTENT = {
   badge: "GDG on Campus VCET · Mini Hackathon",
@@ -47,7 +47,7 @@ export const CHALLENGE_CONTENT = {
   teamSizeLabel: "1 – 4 Participants",
   winnersLabel: "3 Winning Teams · Cash Prizes",
   internshipLabel: "Top 25 Teams/Participants · Direct Paid Internship Interviews",
-  registrationNote: "Registration portal will be live by EOD.",
+  registrationNote: "Submission deadline: 4th December, 10:30 AM IST",
 
   highlights: [
     {

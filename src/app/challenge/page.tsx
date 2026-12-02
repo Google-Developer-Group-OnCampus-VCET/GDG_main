@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { GdgLogo } from "@/components/gdg-logo";
+import { ChallengeDeadlineTimer } from "@/components/challenge-deadline-timer";
 import { CHALLENGE_CONTENT, CHALLENGE_PORTAL_URL } from "@/content/challenge";
 
 export const metadata: Metadata = {
@@ -546,53 +547,61 @@ export default function ChallengePage() {
               <div className="bg-[#34A853]" />
             </div>
 
-            <div className="flex flex-col items-center justify-between gap-6 p-8 text-center sm:flex-row sm:text-left">
-              <div className="space-y-1.5 max-w-xl">
+            <div className="flex flex-col items-center justify-between gap-6 p-8 text-center lg:flex-row lg:text-left">
+              <div className="space-y-1.5 max-w-lg">
                 <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-foreground-muted">
-                  <span className="material-symbols-outlined text-[16px] text-[#b06000]">
-                    {isPortalLive ? "lock_open" : "lock"}
+                  <span
+                    className={`material-symbols-outlined text-[16px] ${
+                      isPortalLive ? "text-[#137333]" : "text-[#b06000]"
+                    }`}
+                  >
+                    {isPortalLive ? "schedule" : "lock"}
                   </span>
                   {isPortalLive
-                    ? "Registration & Submission Portal Live"
+                    ? "Submissions Open · Deadline: 4th December, 10:30 AM"
                     : CHALLENGE_CONTENT.registrationNote}
                 </div>
                 <h2 className="text-xl font-bold text-foreground sm:text-2xl">
                   {isPortalLive
-                    ? "Ready to Register or Submit?"
+                    ? "Ready to Submit Your Project?"
                     : "Hackathon Registration & Submission Portal"}
                 </h2>
                 <p className="text-sm text-foreground-muted">
                   {isPortalLive
-                    ? "Click the button to proceed to the official AI Voice Agent Mini Hackathon portal."
+                    ? "Submit your team details and project via the official form before 4th December, 10:30 AM."
                     : "The portal link is currently locked and will go live by EOD. Check back shortly to register your team (1–4 participants)!"}
                 </p>
               </div>
 
-              {isPortalLive ? (
-                <a
-                  href={CHALLENGE_PORTAL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-(--radius-sm) bg-primary px-7 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
-                >
-                  <span className="material-symbols-outlined text-[20px]">
-                    open_in_new
-                  </span>
-                  Open Challenge Portal
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="inline-flex h-12 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-(--radius-sm) border border-border bg-surface-container px-7 text-sm font-semibold text-foreground-muted"
-                >
-                  <span className="material-symbols-outlined text-[20px]">
-                    lock
-                  </span>
-                  Locked for now
-                </button>
-              )}
+              <div className="flex flex-col items-center gap-5 sm:flex-row lg:shrink-0">
+                <ChallengeDeadlineTimer deadlineIso="2026-12-04T10:30:00+05:30" />
+
+                {isPortalLive ? (
+                  <a
+                    href={CHALLENGE_PORTAL_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-(--radius-sm) bg-primary px-7 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      open_in_new
+                    </span>
+                    Submit Project
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    className="inline-flex h-12 shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-(--radius-sm) border border-border bg-surface-container px-7 text-sm font-semibold text-foreground-muted"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      lock
+                    </span>
+                    Locked for now
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </section>
