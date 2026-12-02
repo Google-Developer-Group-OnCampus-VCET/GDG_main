@@ -153,6 +153,14 @@ export const CHALLENGE_CONTENT = {
       icon: "speed",
       tag: "Metrics",
     },
+    {
+      id: "cap-7",
+      title: "MCP Tool Integration",
+      description:
+        "Be capable of calling Model Context Protocol (MCP) tools to securely receive context and share structured data across external services.",
+      icon: "extension",
+      tag: "MCP",
+    },
   ] satisfies ChallengeCapability[],
 
   architectureLayers: [
