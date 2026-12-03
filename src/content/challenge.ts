@@ -47,7 +47,7 @@ export const CHALLENGE_CONTENT = {
   teamSizeLabel: "1 – 4 Participants",
   winnersLabel: "3 Winning Teams · Cash Prizes",
   internshipLabel: "Top 25 Teams/Participants · Direct Paid Internship Interviews",
-  registrationNote: "Submission deadline: 4th December, 10:30 AM IST",
+  registrationNote: "Submission deadline: 5th December, 11:59 PM IST",
 
   highlights: [
     {
