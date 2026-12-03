@@ -558,7 +558,7 @@ export default function ChallengePage() {
                     {isPortalLive ? "schedule" : "lock"}
                   </span>
                   {isPortalLive
-                    ? "Submissions Open · Deadline: 4th December, 10:30 AM"
+                    ? "Submissions Open · Deadline: 5th December, 11:59 PM"
                     : CHALLENGE_CONTENT.registrationNote}
                 </div>
                 <h2 className="text-xl font-bold text-foreground sm:text-2xl">
@@ -568,13 +568,13 @@ export default function ChallengePage() {
                 </h2>
                 <p className="text-sm text-foreground-muted">
                   {isPortalLive
-                    ? "Submit your team details and project via the official form before 4th December, 10:30 AM."
+                    ? "Submit your team details and project via the official form before 5th December, 11:59 PM."
                     : "The portal link is currently locked and will go live by EOD. Check back shortly to register your team (1–4 participants)!"}
                 </p>
               </div>
 
               <div className="flex flex-col items-center gap-5 sm:flex-row lg:shrink-0">
-                <ChallengeDeadlineTimer deadlineIso="2026-12-04T10:30:00+05:30" />
+                <ChallengeDeadlineTimer deadlineIso="2026-12-05T23:59:00+05:30" />
 
                 {isPortalLive ? (
                   <a
