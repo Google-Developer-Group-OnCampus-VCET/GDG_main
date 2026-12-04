@@ -203,48 +203,6 @@ export function SpeakersShowcaseClient({
               </div>
             </div>
           </ScrollReveal>
-
-          <ScrollReveal variant="fade-up" delayMs={120}>
-            <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Card className="p-4 flex items-center gap-3 bg-surface">
-                <span className="material-symbols-outlined text-primary text-[24px]">
-                  groups
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-foreground">
-                    {speakers.length} Featured Speakers
-                  </p>
-                  <p className="text-xs text-foreground-muted">
-                    One dedicated section per speaker
-                  </p>
-                </div>
-              </Card>
-
-              <Card className="p-4 flex items-center gap-3 bg-surface">
-                <span className="material-symbols-outlined text-secondary text-[24px]">
-                  qr_code_scanner
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Instant QR Connect</p>
-                  <p className="text-xs text-foreground-muted">
-                    Point any phone camera to open profile
-                  </p>
-                </div>
-              </Card>
-
-              <Card className="p-4 flex items-center gap-3 bg-surface">
-                <span className="material-symbols-outlined text-tertiary text-[24px]">
-                  auto_awesome
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Dev to Cloud Series</p>
-                  <p className="text-xs text-foreground-muted">
-                    GDG on Campus VCET · Zero to Hero
-                  </p>
-                </div>
-              </Card>
-            </div>
-          </ScrollReveal>
         </div>
       </section>
 
