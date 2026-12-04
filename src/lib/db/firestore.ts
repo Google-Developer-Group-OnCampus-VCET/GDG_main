@@ -3,7 +3,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { events as defaultEvents } from "@/content/events";
 import { validateAndNormalizeRegistrationInput } from "@/lib/registration-validation";
 import { getCached, setCached, invalidateCache, revalidateEventCaches, revalidateSiteCaches } from "./cache";
-import { DEFAULT_CHAPTER_SETTINGS } from "@/lib/site-defaults";
+import { mergeChapterSettings } from "@/lib/site-defaults";
 import type {
   AuditLogEntry,
   ChapterEvent,
@@ -1954,23 +1954,7 @@ export async function getFirestoreSiteSettings(): Promise<ChapterSettings | null
     const data = doc.data() as Partial<ChapterSettings> | undefined;
     if (!data) return null;
 
-    const merged: ChapterSettings = {
-      ...DEFAULT_CHAPTER_SETTINGS,
-      ...data,
-      chapter: {
-        ...DEFAULT_CHAPTER_SETTINGS.chapter,
-        ...(data.chapter || {}),
-      },
-      team: Array.isArray(data.team) ? data.team : DEFAULT_CHAPTER_SETTINGS.team,
-      learningAreas: Array.isArray(data.learningAreas)
-        ? data.learningAreas
-        : DEFAULT_CHAPTER_SETTINGS.learningAreas,
-      homeFaq: Array.isArray(data.homeFaq) ? data.homeFaq : DEFAULT_CHAPTER_SETTINGS.homeFaq,
-      joinFaq: Array.isArray(data.joinFaq) ? data.joinFaq : DEFAULT_CHAPTER_SETTINGS.joinFaq,
-      aboutCards: Array.isArray(data.aboutCards)
-        ? data.aboutCards
-        : DEFAULT_CHAPTER_SETTINGS.aboutCards,
-    };
+    const merged = mergeChapterSettings(data);
 
     setCached(cacheKey, merged, 300 * 1000);
     return merged;

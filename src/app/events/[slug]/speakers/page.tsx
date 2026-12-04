@@ -7,7 +7,10 @@ import { getCachedEventBySlug } from "@/lib/db/cached";
 import { resolveWorkshopDetails } from "@/lib/workshop-fallback";
 import { EventSubNav } from "@/components/event-sub-nav";
 import { EventSpeakersView } from "@/components/workshop/event-speakers-view";
+import { SpeakersShowcaseClient } from "@/components/speakers/speakers-showcase-client";
 import { EventSpeakersSkeleton } from "@/components/skeletons/event-skeletons";
+import { speakersPageMeta } from "@/content/speakers/data";
+import { getSpeakersWithQr } from "@/lib/speakers";
 
 export function generateStaticParams() {
   return events
@@ -54,11 +57,18 @@ async function EventSpeakersContent({
   if (!event || !event.workshop) notFound();
 
   const workshop = resolveWorkshopDetails(event);
+  const useFeaturedSpeakersShowcase =
+    event.slug === "dev-to-cloud" && workshop.speakers.length === 0;
+  const featuredSpeakers = useFeaturedSpeakersShowcase ? await getSpeakersWithQr() : null;
 
   return (
     <div className="w-full flex flex-col">
       <EventSubNav event={event} />
-      <EventSpeakersView event={event} workshop={workshop} />
+      {featuredSpeakers ? (
+        <SpeakersShowcaseClient meta={speakersPageMeta} speakers={featuredSpeakers} />
+      ) : (
+        <EventSpeakersView event={event} workshop={workshop} />
+      )}
     </div>
   );
 }

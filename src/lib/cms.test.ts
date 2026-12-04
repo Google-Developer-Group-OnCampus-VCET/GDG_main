@@ -15,7 +15,7 @@ import {
   updateRegistration,
   updateSiteSettings,
 } from "@/lib/db";
-import { createStarterWorkshopDetails, DEFAULT_CHAPTER_SETTINGS } from "@/lib/site-defaults";
+import { createStarterWorkshopDetails, DEFAULT_CHAPTER_SETTINGS, mergeChapterSettings } from "@/lib/site-defaults";
 
 describe("Full CMS Database Persistence (Site Settings, Events & Roster CRUD)", () => {
   const cmsSlug = `test-cms-workshop-${Date.now()}`;
@@ -232,5 +232,28 @@ describe("Full CMS Database Persistence (Site Settings, Events & Roster CRUD)", 
     const declined = reviewRegistration(queueSlug, app2.registration.referenceId, "decline");
     expect(declined.success).toBe(true);
     expect(declined.registration?.status).toBe("declined");
+  });
+
+  it("merges missing Speakers nav tab into legacy stored site settings", () => {
+    const merged = mergeChapterSettings({
+      ...DEFAULT_CHAPTER_SETTINGS,
+      chapter: {
+        ...DEFAULT_CHAPTER_SETTINGS.chapter,
+        nav: [
+          { label: "Home", href: "/" },
+          { label: "Events", href: "/events" },
+          { label: "Team", href: "/team" },
+          { label: "About", href: "/about" },
+        ],
+      },
+    });
+
+    expect(merged.chapter.nav.map((item) => item.href)).toEqual([
+      "/",
+      "/events",
+      "/speakers",
+      "/team",
+      "/about",
+    ]);
   });
 });

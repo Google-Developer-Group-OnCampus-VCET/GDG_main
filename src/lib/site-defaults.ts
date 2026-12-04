@@ -1,7 +1,7 @@
 import { chapter } from "@/content/chapter";
 import { learningAreas } from "@/content/learning-areas";
 import { team } from "@/content/team";
-import type { ChapterSettings, WorkshopDetails } from "@/types";
+import type { ChapterSettings, NavLink, WorkshopDetails } from "@/types";
 
 export const DEFAULT_CHAPTER_SETTINGS: ChapterSettings = {
   chapter,
@@ -74,6 +74,67 @@ export const DEFAULT_CHAPTER_SETTINGS: ChapterSettings = {
     },
   ],
 };
+
+function mergeChapterNav(storedNav?: NavLink[]): NavLink[] {
+  const defaultNav = DEFAULT_CHAPTER_SETTINGS.chapter.nav;
+  if (!Array.isArray(storedNav) || storedNav.length === 0) {
+    return defaultNav;
+  }
+
+  const merged = [...storedNav];
+  const existingHrefs = new Set(merged.map((item) => item.href));
+
+  for (const defaultItem of defaultNav) {
+    if (existingHrefs.has(defaultItem.href)) continue;
+
+    if (defaultItem.href === "/speakers") {
+      const eventsIdx = merged.findIndex((item) => item.href === "/events");
+      if (eventsIdx !== -1) {
+        merged.splice(eventsIdx + 1, 0, defaultItem);
+        existingHrefs.add(defaultItem.href);
+        continue;
+      }
+    }
+
+    merged.push(defaultItem);
+    existingHrefs.add(defaultItem.href);
+  }
+
+  return merged;
+}
+
+/**
+ * Normalizes stored site settings against current chapter defaults so newly added
+ * primary navigation tabs (like `/speakers`) appear even with older DB payloads.
+ */
+export function mergeChapterSettings(
+  parsed?: Partial<ChapterSettings> | null
+): ChapterSettings {
+  if (!parsed) return DEFAULT_CHAPTER_SETTINGS;
+
+  return {
+    ...DEFAULT_CHAPTER_SETTINGS,
+    ...parsed,
+    chapter: {
+      ...DEFAULT_CHAPTER_SETTINGS.chapter,
+      ...(parsed.chapter || {}),
+      nav: mergeChapterNav(parsed.chapter?.nav),
+    },
+    team: Array.isArray(parsed.team) ? parsed.team : DEFAULT_CHAPTER_SETTINGS.team,
+    learningAreas: Array.isArray(parsed.learningAreas)
+      ? parsed.learningAreas
+      : DEFAULT_CHAPTER_SETTINGS.learningAreas,
+    homeFaq: Array.isArray(parsed.homeFaq)
+      ? parsed.homeFaq
+      : DEFAULT_CHAPTER_SETTINGS.homeFaq,
+    joinFaq: Array.isArray(parsed.joinFaq)
+      ? parsed.joinFaq
+      : DEFAULT_CHAPTER_SETTINGS.joinFaq,
+    aboutCards: Array.isArray(parsed.aboutCards)
+      ? parsed.aboutCards
+      : DEFAULT_CHAPTER_SETTINGS.aboutCards,
+  };
+}
 
 export function createStarterWorkshopDetails(options: {
   title: string;

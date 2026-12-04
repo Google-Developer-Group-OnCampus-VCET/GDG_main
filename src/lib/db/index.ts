@@ -22,7 +22,7 @@ import type {
 } from "@/types";
 import { events as defaultEvents } from "@/content/events";
 import { DEFAULT_CONFIRMED_ATTENDEES } from "@/content/confirmed-attendees-fallback";
-import { DEFAULT_CHAPTER_SETTINGS } from "@/lib/site-defaults";
+import { DEFAULT_CHAPTER_SETTINGS, mergeChapterSettings } from "@/lib/site-defaults";
 import { validateAndNormalizeRegistrationInput } from "@/lib/registration-validation";
 import {
   buildEventReferenceId,
@@ -2127,23 +2127,7 @@ export function getSiteSettings(): ChapterSettings {
 
   try {
     const parsed = JSON.parse(row.payload) as Partial<ChapterSettings>;
-    return {
-      ...DEFAULT_CHAPTER_SETTINGS,
-      ...parsed,
-      chapter: {
-        ...DEFAULT_CHAPTER_SETTINGS.chapter,
-        ...(parsed.chapter || {}),
-      },
-      team: Array.isArray(parsed.team) ? parsed.team : DEFAULT_CHAPTER_SETTINGS.team,
-      learningAreas: Array.isArray(parsed.learningAreas)
-        ? parsed.learningAreas
-        : DEFAULT_CHAPTER_SETTINGS.learningAreas,
-      homeFaq: Array.isArray(parsed.homeFaq) ? parsed.homeFaq : DEFAULT_CHAPTER_SETTINGS.homeFaq,
-      joinFaq: Array.isArray(parsed.joinFaq) ? parsed.joinFaq : DEFAULT_CHAPTER_SETTINGS.joinFaq,
-      aboutCards: Array.isArray(parsed.aboutCards)
-        ? parsed.aboutCards
-        : DEFAULT_CHAPTER_SETTINGS.aboutCards,
-    };
+    return mergeChapterSettings(parsed);
   } catch {
     return DEFAULT_CHAPTER_SETTINGS;
   }

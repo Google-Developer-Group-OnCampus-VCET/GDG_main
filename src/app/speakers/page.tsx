@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import QRCode from "qrcode";
-import { speakersData, speakersPageMeta } from "@/content/speakers/data";
-import {
-  SpeakersShowcaseClient,
-  type SpeakerWithQr,
-} from "@/components/speakers/speakers-showcase-client";
+import { speakersPageMeta } from "@/content/speakers/data";
+import { SpeakersShowcaseClient } from "@/components/speakers/speakers-showcase-client";
+import { getSpeakersWithQr } from "@/lib/speakers";
 
 export const metadata: Metadata = {
   title: "Speakers",
@@ -13,24 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SpeakersPage() {
-  const speakersWithQr: SpeakerWithQr[] = await Promise.all(
-    speakersData.map(async (speaker) => {
-      const qrSvg = await QRCode.toString(speaker.profileUrl, {
-        type: "svg",
-        margin: 2,
-        width: 220,
-        errorCorrectionLevel: "M",
-        color: {
-          dark: "#202124",
-          light: "#ffffff",
-        },
-      });
-      return {
-        ...speaker,
-        qrSvg,
-      };
-    })
-  );
+  const speakersWithQr = await getSpeakersWithQr();
 
   return <SpeakersShowcaseClient meta={speakersPageMeta} speakers={speakersWithQr} />;
 }
