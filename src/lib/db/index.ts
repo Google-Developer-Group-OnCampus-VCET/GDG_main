@@ -14,6 +14,8 @@ import type {
   EventInput,
   EventTopic,
   EventUpdateInput,
+  FeedbackInput,
+  FeedbackRecord,
   RegistrationInput,
   RegistrationRecord,
   RegistrationStatus,
@@ -63,6 +65,9 @@ import {
   revokeCheckInFirestoreConfirmedAttendee,
   updateFirestoreConfirmedAttendee,
   deleteFirestoreConfirmedAttendee,
+  getFirestoreEventFeedback,
+  getFirestoreEventFeedbackByDocId,
+  saveFirestoreEventFeedback,
   slugify,
 } from "./firestore";
 import { revalidateEventCaches, revalidateSiteCaches } from "./cache";
@@ -227,6 +232,25 @@ export function getDatabase(): DatabaseSync {
       UNIQUE(event_slug, registration_id)
     );
     CREATE INDEX IF NOT EXISTS idx_confirmed_attendees_slug ON confirmed_attendees(event_slug);
+
+    CREATE TABLE IF NOT EXISTS event_feedback (
+      id TEXT PRIMARY KEY,
+      event_slug TEXT NOT NULL,
+      attendee_key TEXT NOT NULL,
+      attendee_name TEXT NOT NULL,
+      attendee_email TEXT NOT NULL,
+      registration_id TEXT NOT NULL DEFAULT '',
+      checked_in_days_count INTEGER NOT NULL DEFAULT 0,
+      overall_rating INTEGER NOT NULL,
+      favorite_day_or_topic TEXT NOT NULL,
+      favorite_speaker TEXT,
+      highlight_takeaway TEXT NOT NULL,
+      improvement_suggestion TEXT,
+      would_recommend INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      UNIQUE(event_slug, attendee_key)
+    );
+    CREATE INDEX IF NOT EXISTS idx_event_feedback_slug ON event_feedback(event_slug);
   `);
 
   const alterColumns = [
@@ -2951,6 +2975,262 @@ export async function getConfirmedAttendeesMetaAsync(
     console.warn("Firestore getConfirmedAttendeesMeta failed:", (err as Error).message);
   }
   return null;
+}
+
+function mapFeedbackRow(r: Record<string, unknown>): FeedbackRecord {
+  return {
+    id: String(r.id),
+    eventSlug: String(r.event_slug),
+    attendeeKey: String(r.attendee_key),
+    attendeeName: String(r.attendee_name),
+    attendeeEmail: String(r.attendee_email),
+    registrationId: String(r.registration_id || ""),
+    checkedInDaysCount: Number(r.checked_in_days_count || 0),
+    overallRating: Number(r.overall_rating || 5),
+    favoriteDayOrTopic: String(r.favorite_day_or_topic || ""),
+    favoriteSpeaker: r.favorite_speaker ? String(r.favorite_speaker) : undefined,
+    highlightTakeaway: String(r.highlight_takeaway || ""),
+    improvementSuggestion: r.improvement_suggestion
+      ? String(r.improvement_suggestion)
+      : undefined,
+    wouldRecommend: Boolean(Number(r.would_recommend ?? 1)),
+    createdAt: String(r.created_at || ""),
+  };
+}
+
+export function getLocalEventFeedback(eventSlug: string): FeedbackRecord[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT * FROM event_feedback WHERE event_slug = ? ORDER BY created_at DESC")
+    .all(eventSlug) as Record<string, unknown>[];
+  return rows.map(mapFeedbackRow);
+}
+
+export function getLocalEventFeedbackByKey(
+  eventSlug: string,
+  attendeeKey: string
+): FeedbackRecord | null {
+  const db = getDatabase();
+  const row = db
+    .prepare("SELECT * FROM event_feedback WHERE event_slug = ? AND attendee_key = ?")
+    .get(eventSlug, attendeeKey) as Record<string, unknown> | undefined;
+  return row ? mapFeedbackRow(row) : null;
+}
+
+export function saveLocalEventFeedback(record: FeedbackRecord): void {
+  const db = getDatabase();
+  db.prepare(`
+    INSERT OR REPLACE INTO event_feedback (
+      id, event_slug, attendee_key, attendee_name, attendee_email,
+      registration_id, checked_in_days_count, overall_rating,
+      favorite_day_or_topic, favorite_speaker, highlight_takeaway,
+      improvement_suggestion, would_recommend, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    record.id,
+    record.eventSlug,
+    record.attendeeKey,
+    record.attendeeName,
+    record.attendeeEmail,
+    record.registrationId,
+    record.checkedInDaysCount,
+    record.overallRating,
+    record.favoriteDayOrTopic,
+    record.favoriteSpeaker ?? null,
+    record.highlightTakeaway,
+    record.improvementSuggestion ?? null,
+    record.wouldRecommend ? 1 : 0,
+    record.createdAt
+  );
+}
+
+export interface FeedbackStats {
+  totalResponses: number;
+  averageRating: number;
+  recommendCount: number;
+  recommendPercent: number;
+  certificateReadyCount: number;
+  ratingCounts: Record<number, number>;
+  topicCounts: Record<string, number>;
+}
+
+export function computeFeedbackStats(records: FeedbackRecord[]): FeedbackStats {
+  const totalResponses = records.length;
+  const ratingCounts: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const topicCounts: Record<string, number> = {};
+  let ratingSum = 0;
+  let recommendCount = 0;
+  let certificateReadyCount = 0;
+
+  for (const r of records) {
+    const clamped = Math.min(5, Math.max(1, Math.round(r.overallRating)));
+    ratingCounts[clamped] = (ratingCounts[clamped] || 0) + 1;
+    ratingSum += r.overallRating;
+    if (r.wouldRecommend) recommendCount++;
+    if (r.checkedInDaysCount > 0) certificateReadyCount++;
+    if (r.favoriteDayOrTopic) {
+      topicCounts[r.favoriteDayOrTopic] = (topicCounts[r.favoriteDayOrTopic] || 0) + 1;
+    }
+  }
+
+  return {
+    totalResponses,
+    averageRating:
+      totalResponses > 0 ? Math.round((ratingSum / totalResponses) * 10) / 10 : 0,
+    recommendCount,
+    recommendPercent:
+      totalResponses > 0 ? Math.round((recommendCount / totalResponses) * 100) : 0,
+    certificateReadyCount,
+    ratingCounts,
+    topicCounts,
+  };
+}
+
+export interface SubmitVerifiedFeedbackResult {
+  success: boolean;
+  code?: "ATTENDEE_NOT_FOUND" | "ALREADY_SUBMITTED";
+  message: string;
+  feedback?: FeedbackRecord;
+  verifiedAttendee?: {
+    fullName: string;
+    registrationId: string;
+    checkedInDaysCount: number;
+  };
+}
+
+export async function submitVerifiedFeedbackAsync(
+  eventSlug: string,
+  input: FeedbackInput
+): Promise<SubmitVerifiedFeedbackResult> {
+  const normalizedInput = input.identifier.trim().toLowerCase();
+
+  let matchedName = "";
+  let matchedEmail = "";
+  let matchedRegId = "";
+  let checkedInDaysCount = 0;
+
+  const confirmed = await getConfirmedAttendeesAsync(eventSlug);
+  const rosterMatch = confirmed.find(
+    (a) =>
+      a.status !== "cancelled" &&
+      (a.email.trim().toLowerCase() === normalizedInput ||
+        a.registrationId.trim().toLowerCase() === normalizedInput ||
+        a.id.trim().toLowerCase() === normalizedInput)
+  );
+
+  if (rosterMatch) {
+    matchedName = rosterMatch.fullName;
+    matchedEmail = rosterMatch.email.trim().toLowerCase();
+    matchedRegId = rosterMatch.registrationId;
+    checkedInDaysCount =
+      rosterMatch.checkedInDays?.length ?? (rosterMatch.checkedIn ? 1 : 0);
+  } else {
+    const registrations = await getRegistrationsAsync(eventSlug);
+    const regMatch = registrations.find(
+      (r) =>
+        r.status === "confirmed" &&
+        (r.email.trim().toLowerCase() === normalizedInput ||
+          r.referenceId.trim().toLowerCase() === normalizedInput)
+    );
+    if (regMatch) {
+      matchedName = regMatch.fullName;
+      matchedEmail = regMatch.email.trim().toLowerCase();
+      matchedRegId = regMatch.referenceId;
+      checkedInDaysCount =
+        regMatch.checkedInDays?.length ?? (regMatch.checkedIn ? 1 : 0);
+    }
+  }
+
+  if (!matchedName) {
+    return {
+      success: false,
+      code: "ATTENDEE_NOT_FOUND",
+      message:
+        "We couldn't match that Email or Pass Reference ID on the confirmed attendee list. Double-check your registered email or pass ID (e.g., G-01, L-12, or GDG-VCET-2026-0001).",
+    };
+  }
+
+  const rawKey = matchedEmail || matchedRegId.toLowerCase();
+  const attendeeKey = rawKey.replace(/[^a-z0-9._@-]/g, "_");
+  const docId = `${eventSlug}__${attendeeKey}`;
+  const verifiedAttendee = {
+    fullName: matchedName,
+    registrationId: matchedRegId,
+    checkedInDaysCount,
+  };
+
+  const existingLocal = getLocalEventFeedbackByKey(eventSlug, attendeeKey);
+  const existingFs = existingLocal
+    ? existingLocal
+    : await getFirestoreEventFeedbackByDocId(docId);
+
+  if (existingFs) {
+    if (!existingLocal) {
+      try {
+        saveLocalEventFeedback(existingFs);
+      } catch {
+        // non-blocking
+      }
+    }
+    return {
+      success: false,
+      code: "ALREADY_SUBMITTED",
+      message: `Feedback is already recorded for ${matchedName} (${matchedRegId}). Your certificate eligibility is logged!`,
+      verifiedAttendee,
+    };
+  }
+
+  const record: FeedbackRecord = {
+    id: docId,
+    eventSlug,
+    attendeeKey,
+    attendeeName: matchedName,
+    attendeeEmail: matchedEmail,
+    registrationId: matchedRegId,
+    checkedInDaysCount,
+    overallRating: Math.min(5, Math.max(1, Math.round(input.overallRating))),
+    favoriteDayOrTopic: input.favoriteDayOrTopic.trim(),
+    favoriteSpeaker: input.favoriteSpeaker?.trim() || undefined,
+    highlightTakeaway: input.highlightTakeaway.trim(),
+    improvementSuggestion: input.improvementSuggestion?.trim() || undefined,
+    wouldRecommend: Boolean(input.wouldRecommend),
+    createdAt: new Date().toISOString(),
+  };
+
+  saveLocalEventFeedback(record);
+  try {
+    await saveFirestoreEventFeedback(record);
+  } catch (err) {
+    console.warn("Firestore saveEventFeedback failed, saved to SQLite:", (err as Error).message);
+  }
+
+  return {
+    success: true,
+    message: `Thank you, ${matchedName}! Your verified feedback is recorded.`,
+    feedback: record,
+    verifiedAttendee,
+  };
+}
+
+export async function getEventFeedbackAsync(
+  eventSlug: string
+): Promise<FeedbackRecord[]> {
+  try {
+    const fsList = await getFirestoreEventFeedback(eventSlug);
+    if (fsList && fsList.length > 0) {
+      for (const item of fsList) {
+        try {
+          saveLocalEventFeedback(item);
+        } catch {
+          // Non-blocking SQLite mirror
+        }
+      }
+      return fsList;
+    }
+  } catch (err) {
+    console.warn("Firestore getEventFeedback failed, falling back to SQLite:", (err as Error).message);
+  }
+  return getLocalEventFeedback(eventSlug);
 }
 
 

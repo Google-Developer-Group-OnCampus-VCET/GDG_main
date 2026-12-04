@@ -409,3 +409,31 @@ export interface AuditLogEntry {
   timestamp: string;
 }
 
+export interface FeedbackInput {
+  identifier: string; // Registered email OR Pass Reference ID
+  overallRating: number; // 1 to 5
+  favoriteDayOrTopic: string;
+  favoriteSpeaker?: string;
+  highlightTakeaway: string;
+  improvementSuggestion?: string;
+  wouldRecommend: boolean;
+}
+
+export interface FeedbackRecord {
+  id: string;
+  eventSlug: string;
+  attendeeKey: string;
+  attendeeName: string;
+  attendeeEmail: string;
+  registrationId: string;
+  checkedInDaysCount: number;
+  overallRating: number;
+  favoriteDayOrTopic: string;
+  favoriteSpeaker?: string;
+  highlightTakeaway: string;
+  improvementSuggestion?: string;
+  wouldRecommend: boolean;
+  createdAt: string;
+}
+
+

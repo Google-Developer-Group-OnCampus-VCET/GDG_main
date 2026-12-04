@@ -9,6 +9,17 @@ interface EventSubNavProps {
   event: ChapterEvent;
 }
 
+function buildEventNavItems(basePath: string, showSponsors = false) {
+  return [
+    { label: "Overview", href: basePath },
+    { label: "Registration", href: `${basePath}/register` },
+    { label: "Agenda", href: `${basePath}/agenda` },
+    { label: "Speakers", href: `${basePath}/speakers` },
+    { label: "Feedback", href: `${basePath}/feedback` },
+    ...(showSponsors ? [{ label: "Sponsors & Partners", href: `${basePath}/sponsors` }] : []),
+  ];
+}
+
 function EventSubNavDesktopTabs({
   basePath,
   showSponsors = false,
@@ -17,14 +28,7 @@ function EventSubNavDesktopTabs({
   showSponsors?: boolean;
 }) {
   const pathname = usePathname();
-
-  const navItems = [
-    { label: "Overview", href: basePath },
-    { label: "Registration", href: `${basePath}/register` },
-    { label: "Agenda", href: `${basePath}/agenda` },
-    { label: "Speakers", href: `${basePath}/speakers` },
-    ...(showSponsors ? [{ label: "Sponsors & Partners", href: `${basePath}/sponsors` }] : []),
-  ];
+  const navItems = buildEventNavItems(basePath, showSponsors);
 
   return (
     <nav
@@ -62,14 +66,7 @@ function EventSubNavMobileTabs({
   showSponsors?: boolean;
 }) {
   const pathname = usePathname();
-
-  const navItems = [
-    { label: "Overview", href: basePath },
-    { label: "Registration", href: `${basePath}/register` },
-    { label: "Agenda", href: `${basePath}/agenda` },
-    { label: "Speakers", href: `${basePath}/speakers` },
-    ...(showSponsors ? [{ label: "Sponsors & Partners", href: `${basePath}/sponsors` }] : []),
-  ];
+  const navItems = buildEventNavItems(basePath, showSponsors);
 
   return (
     <div className="flex overflow-x-auto px-4 py-2 gap-1.5 no-scrollbar">

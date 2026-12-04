@@ -12,6 +12,7 @@ interface AdminHeaderProps {
     | "confirmed-attendees"
     | "check-in"
     | "analytics"
+    | "feedback"
     | "email"
     | "audit"
     | "settings";
@@ -79,6 +80,7 @@ export function AdminHeader({
     { tab: "confirmed-attendees", label: "Confirmed Attendees", href: `/admin/console/events/${eventSlug}/confirmed-attendees`,     show: true },
     { tab: "check-in",            label: "Check-in",            href: `/admin/console/events/${eventSlug}/check-in`,                show: true },
     { tab: "analytics",      label: "Analytics",      href: `/admin/console/events/${eventSlug}/analytics`,            show: true },
+    { tab: "feedback",       label: "Feedback",       href: `/admin/console/events/${eventSlug}/feedback`,             show: true },
     { tab: "email",          label: "Email",          href: `/admin/console/events/${eventSlug}/email`,                show: isMaster },
     { tab: "audit",          label: "Audit",          href: `/admin/console/events/${eventSlug}/audit`,                show: isMaster },
     { tab: "settings",       label: "CMS",            href: "/admin/console/settings",                                 show: isMaster },

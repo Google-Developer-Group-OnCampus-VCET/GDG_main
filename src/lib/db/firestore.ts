@@ -12,6 +12,7 @@ import type {
   EmailLog,
   EventInput,
   EventUpdateInput,
+  FeedbackRecord,
   RegistrationInput,
   RegistrationRecord,
   RegistrationStatus,
@@ -2700,5 +2701,106 @@ export async function createFirestoreConfirmedAttendee(
 
   return attendee;
 }
+
+export async function getFirestoreEventFeedback(
+  eventSlug: string
+): Promise<FeedbackRecord[] | null> {
+  const cacheKey = `fs:feedback:${eventSlug}`;
+  const cached = getCached<FeedbackRecord[]>(cacheKey);
+  if (cached) return cached;
+
+  const db = getAdminDb();
+  if (!db) return null;
+
+  try {
+    const snap = await db
+      .collection("event_feedback")
+      .where("eventSlug", "==", eventSlug)
+      .get();
+
+    const list: FeedbackRecord[] = snap.docs
+      .map((doc) => {
+        const d = doc.data();
+        return {
+          id: doc.id,
+          eventSlug: String(d.eventSlug || eventSlug),
+          attendeeKey: String(d.attendeeKey || ""),
+          attendeeName: String(d.attendeeName || ""),
+          attendeeEmail: String(d.attendeeEmail || ""),
+          registrationId: String(d.registrationId || ""),
+          checkedInDaysCount: Number(d.checkedInDaysCount || 0),
+          overallRating: Number(d.overallRating || 5),
+          favoriteDayOrTopic: String(d.favoriteDayOrTopic || ""),
+          favoriteSpeaker: d.favoriteSpeaker ? String(d.favoriteSpeaker) : undefined,
+          highlightTakeaway: String(d.highlightTakeaway || ""),
+          improvementSuggestion: d.improvementSuggestion
+            ? String(d.improvementSuggestion)
+            : undefined,
+          wouldRecommend: d.wouldRecommend !== false,
+          createdAt: String(d.createdAt || ""),
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    setCached(cacheKey, list, 60_000);
+    return list;
+  } catch (err) {
+    console.warn("Firestore getEventFeedback failed:", (err as Error).message);
+    return null;
+  }
+}
+
+export async function getFirestoreEventFeedbackByDocId(
+  docId: string
+): Promise<FeedbackRecord | null> {
+  const db = getAdminDb();
+  if (!db) return null;
+
+  try {
+    const doc = await db.collection("event_feedback").doc(docId).get();
+    if (!doc.exists) return null;
+    const d = doc.data() || {};
+    return {
+      id: doc.id,
+      eventSlug: String(d.eventSlug || ""),
+      attendeeKey: String(d.attendeeKey || ""),
+      attendeeName: String(d.attendeeName || ""),
+      attendeeEmail: String(d.attendeeEmail || ""),
+      registrationId: String(d.registrationId || ""),
+      checkedInDaysCount: Number(d.checkedInDaysCount || 0),
+      overallRating: Number(d.overallRating || 5),
+      favoriteDayOrTopic: String(d.favoriteDayOrTopic || ""),
+      favoriteSpeaker: d.favoriteSpeaker ? String(d.favoriteSpeaker) : undefined,
+      highlightTakeaway: String(d.highlightTakeaway || ""),
+      improvementSuggestion: d.improvementSuggestion
+        ? String(d.improvementSuggestion)
+        : undefined,
+      wouldRecommend: d.wouldRecommend !== false,
+      createdAt: String(d.createdAt || ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function saveFirestoreEventFeedback(
+  record: FeedbackRecord
+): Promise<void> {
+  const db = getAdminDb();
+  if (!db) return;
+
+  const cleanPayload = Object.fromEntries(
+    Object.entries(record).filter(([, v]) => v !== undefined)
+  );
+  await db.collection("event_feedback").doc(record.id).set(cleanPayload);
+
+  const cacheKey = `fs:feedback:${record.eventSlug}`;
+  const cached = getCached<FeedbackRecord[]>(cacheKey);
+  if (cached) {
+    const filtered = cached.filter((item) => item.id !== record.id);
+    setCached(cacheKey, [record, ...filtered], 60_000);
+  }
+}
+
 
 
