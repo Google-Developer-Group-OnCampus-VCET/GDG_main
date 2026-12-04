@@ -415,10 +415,24 @@ export function SpeakersShowcaseClient({
                       </div>
 
                       <div
-                        className="w-44 h-44 rounded-(--radius-md) border border-border bg-white p-2.5 shadow-2xs flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
+                        className="w-44 h-44 rounded-(--radius-md) border border-border bg-white p-2.5 shadow-2xs flex items-center justify-center relative overflow-hidden [&>svg]:w-full [&>svg]:h-full"
                         aria-label={`QR code for ${speaker.name} (${speaker.profileLabel})`}
-                        dangerouslySetInnerHTML={{ __html: speaker.qrSvg }}
-                      />
+                      >
+                        {speaker.qrImage ? (
+                          <Image
+                            src={speaker.qrImage}
+                            alt={`QR code for ${speaker.name}`}
+                            fill
+                            sizes="176px"
+                            className="object-contain p-2"
+                          />
+                        ) : (
+                          <div
+                            className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
+                            dangerouslySetInnerHTML={{ __html: speaker.qrSvg }}
+                          />
+                        )}
+                      </div>
 
                       <div className="space-y-0.5 w-full">
                         <p className="text-xs font-semibold text-foreground">
@@ -551,10 +565,22 @@ export function SpeakersShowcaseClient({
 
               <div className="mx-auto w-56 rounded-(--radius-lg) border border-border bg-surface p-4 flex flex-col items-center text-center gap-2">
                 <span className="text-xs font-bold text-primary">Scan Profile QR</span>
-                <div
-                  className="w-44 h-44 rounded-(--radius-md) border border-border bg-white p-2 [&>svg]:w-full [&>svg]:h-full"
-                  dangerouslySetInnerHTML={{ __html: spotlightSpeaker.qrSvg }}
-                />
+                <div className="w-44 h-44 rounded-(--radius-md) border border-border bg-white p-2 relative overflow-hidden flex items-center justify-center">
+                  {spotlightSpeaker.qrImage ? (
+                    <Image
+                      src={spotlightSpeaker.qrImage}
+                      alt={`QR code for ${spotlightSpeaker.name}`}
+                      fill
+                      sizes="176px"
+                      className="object-contain p-2"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-full [&>svg]:w-full [&>svg]:h-full"
+                      dangerouslySetInnerHTML={{ __html: spotlightSpeaker.qrSvg }}
+                    />
+                  )}
+                </div>
                 <span className="text-[11px] font-medium text-foreground-muted">
                   {spotlightSpeaker.profileLabel}
                 </span>
