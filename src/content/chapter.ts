@@ -18,6 +18,7 @@ export const chapter: ChapterConfig = {
   nav: [
     { label: "Home", href: "/" },
     { label: "Events", href: "/events" },
+    { label: "Speakers", href: "/speakers" },
     { label: "Team", href: "/team" },
     { label: "About", href: "/about" },
   ],
