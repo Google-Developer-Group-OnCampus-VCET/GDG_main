@@ -390,16 +390,39 @@ export function SpeakersShowcaseClient({
 
                       <div className="pt-2 flex flex-wrap items-center gap-3">
                         <a
-                          href={speaker.profileUrl}
+                          href={speaker.linkedinUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex h-10 items-center justify-center gap-2 rounded-(--radius-sm) bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-(--focus-ring) focus-visible:outline-offset-2"
                         >
-                          <span>{speaker.profileLabel}</span>
+                          <span>LinkedIn</span>
                           <span className="material-symbols-outlined text-[16px]">
                             open_in_new
                           </span>
                         </a>
+                        {speaker.profileUrl !== speaker.linkedinUrl ? (
+                          <a
+                            href={speaker.profileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-10 items-center justify-center gap-2 rounded-(--radius-sm) border border-border bg-white px-4 text-sm font-medium text-primary transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-(--focus-ring) focus-visible:outline-offset-2"
+                          >
+                            <span>{speaker.profileLabel}</span>
+                            <span className="material-symbols-outlined text-[16px]">
+                              open_in_new
+                            </span>
+                          </a>
+                        ) : null}
+                        {speaker.githubUrl ? (
+                          <a
+                            href={speaker.githubUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-(--radius-sm) border border-border bg-white px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-(--focus-ring) focus-visible:outline-offset-2"
+                          >
+                            <span>GitHub</span>
+                          </a>
+                        ) : null}
                       </div>
                     </div>
                   </ScrollReveal>
@@ -561,6 +584,27 @@ export function SpeakersShowcaseClient({
                 <p className="text-sm text-foreground-muted leading-relaxed">
                   {spotlightSpeaker.bio}
                 </p>
+                <div className="pt-2 flex flex-wrap gap-2">
+                  <a
+                    href={spotlightSpeaker.linkedinUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-(--radius-sm) bg-primary px-3.5 text-xs font-medium text-on-primary hover:bg-primary-hover"
+                  >
+                    <span>LinkedIn</span>
+                    <span className="material-symbols-outlined text-[15px]">open_in_new</span>
+                  </a>
+                  {spotlightSpeaker.profileUrl !== spotlightSpeaker.linkedinUrl ? (
+                    <a
+                      href={spotlightSpeaker.profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-(--radius-sm) border border-border bg-white px-3.5 text-xs font-medium text-primary hover:bg-surface-muted"
+                    >
+                      <span>{spotlightSpeaker.profileLabel}</span>
+                    </a>
+                  ) : null}
+                </div>
               </div>
 
               <div className="mx-auto w-56 rounded-(--radius-lg) border border-border bg-surface p-4 flex flex-col items-center text-center gap-2">
