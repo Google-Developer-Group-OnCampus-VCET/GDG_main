@@ -198,13 +198,20 @@ describe("Admin Authentication Layer", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("ADMIN_SECRET", "");
     vi.stubEnv("ADMIN_PASSWORD", "");
+    vi.stubEnv("ADMIN_MASTER_PASSCODE", "");
+    vi.stubEnv("ADMIN_CORE_PASSCODE", "");
+    vi.stubEnv("ADMIN_VOLUNTEER_PASSCODE", "");
     vi.stubEnv("ADMIN_SESSION_SECRET", "");
     vi.stubEnv("ADMIN_EMAIL", "");
     vi.stubEnv("ADMIN_EMAILS", "");
 
     try {
       expect(verifyAdminPassword("devcraft-vcet-2025")).toBe(false);
+      expect(verifyAdminPassword(DEFAULT_MASTER_PASSCODE)).toBe(false);
+      expect(verifyAdminPassword(DEFAULT_CORE_PASSCODE)).toBe(false);
+      expect(verifyAdminPassword(DEFAULT_VOLUNTEER_PASSCODE)).toBe(false);
       expect(verifyAdminEmailPassword("lead@vcet.edu.in", "devcraft-vcet-2025")).toBe(false);
+      expect(verifyAdminEmailPassword(DEFAULT_MASTER_PASSCODE, DEFAULT_MASTER_PASSCODE)).toBe(false);
       expect(isAuthorizedAdminEmail("lead@vcet.edu.in")).toBe(false);
       await expect(createAdminSessionToken()).rejects.toThrow();
       expect(await verifyAdminSessionToken("Zm9v.YmFy")).toBe(false);

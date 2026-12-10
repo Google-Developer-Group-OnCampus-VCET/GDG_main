@@ -1,7 +1,8 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require('fs');
 const path = require('path');
 const { initializeApp } = require('firebase/app');
-const { getFirestore, collection, getDocs, doc, getDoc } = require('firebase/firestore');
+const { getFirestore, collection, getDocs } = require('firebase/firestore');
 const { DatabaseSync } = require('node:sqlite');
 
 const firebaseConfig = {

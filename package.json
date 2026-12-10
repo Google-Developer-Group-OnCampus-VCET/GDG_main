@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "firebase": "^13.2.0",
     "firebase-admin": "^14.5.0",
     "jsqr": "^1.4.0",

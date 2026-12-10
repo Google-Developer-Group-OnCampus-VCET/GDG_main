@@ -184,15 +184,17 @@ export function AnalyticsView({ slug, eventTitle, stats: initialStats, event }: 
   const dateEntries = Object.entries(stats.registrationDates || {}).sort((a, b) =>
     a[0].localeCompare(b[0])
   );
-  let runningCumulative = 0;
-  const timelineData = dateEntries.map(([dateStr, count]) => {
-    runningCumulative += count;
-    return {
+  const timelineData = dateEntries.reduce<
+    Array<{ dateStr: string; count: number; cumulative: number }>
+  >((acc, [dateStr, count]) => {
+    const prevCumulative = acc.length > 0 ? acc[acc.length - 1].cumulative : 0;
+    acc.push({
       dateStr,
       count,
-      cumulative: runningCumulative,
-    };
-  });
+      cumulative: prevCumulative + count,
+    });
+    return acc;
+  }, []);
   const maxIntakePerDay = timelineData.length > 0 ? Math.max(...timelineData.map((d) => d.count), 1) : 1;
   const peakIntakeEntry = [...timelineData].sort((a, b) => b.count - a.count)[0];
   const activeIntakeDays = timelineData.length;

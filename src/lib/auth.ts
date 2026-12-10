@@ -34,15 +34,15 @@ export function getAdminPasscode(): string {
 }
 
 export function getMasterPasscode(): string {
-  return process.env.ADMIN_MASTER_PASSCODE || DEFAULT_MASTER_PASSCODE;
+  return process.env.ADMIN_MASTER_PASSCODE || (isProductionEnv() ? "" : DEFAULT_MASTER_PASSCODE);
 }
 
 export function getCorePasscode(): string {
-  return process.env.ADMIN_CORE_PASSCODE || DEFAULT_CORE_PASSCODE;
+  return process.env.ADMIN_CORE_PASSCODE || (isProductionEnv() ? "" : DEFAULT_CORE_PASSCODE);
 }
 
 export function getVolunteerPasscode(): string {
-  return process.env.ADMIN_VOLUNTEER_PASSCODE || DEFAULT_VOLUNTEER_PASSCODE;
+  return process.env.ADMIN_VOLUNTEER_PASSCODE || (isProductionEnv() ? "" : DEFAULT_VOLUNTEER_PASSCODE);
 }
 
 export function getAdminEmail(): string {
@@ -235,30 +235,25 @@ export function resolveAdminCredentials(credentials: {
   const passwordInput = credentials.password?.trim() || "";
   const passcodeInput = credentials.passcode?.trim() || "";
 
+  const masterCode = getMasterPasscode();
+  const coreCode = getCorePasscode();
+  const volunteerCode = getVolunteerPasscode();
+  const adminCode = getAdminPasscode();
+
   // 1. Passcode mode or direct single credential
   const targetCode = passcodeInput || (passwordInput && !emailInput ? passwordInput : "");
 
   if (targetCode) {
     if (
-      constantTimeEqual(targetCode, DEFAULT_MASTER_PASSCODE) ||
-      (Boolean(process.env.ADMIN_MASTER_PASSCODE) &&
-        constantTimeEqual(targetCode, process.env.ADMIN_MASTER_PASSCODE!)) ||
-      (Boolean(getAdminPasscode()) && constantTimeEqual(targetCode, getAdminPasscode()))
+      (masterCode && constantTimeEqual(targetCode, masterCode)) ||
+      (adminCode && constantTimeEqual(targetCode, adminCode))
     ) {
       return { authenticated: true, role: "admin", authMethod: "master" };
     }
-    if (
-      constantTimeEqual(targetCode, DEFAULT_CORE_PASSCODE) ||
-      (Boolean(process.env.ADMIN_CORE_PASSCODE) &&
-        constantTimeEqual(targetCode, process.env.ADMIN_CORE_PASSCODE!))
-    ) {
+    if (coreCode && constantTimeEqual(targetCode, coreCode)) {
       return { authenticated: true, role: "core", authMethod: "core" };
     }
-    if (
-      constantTimeEqual(targetCode, DEFAULT_VOLUNTEER_PASSCODE) ||
-      (Boolean(process.env.ADMIN_VOLUNTEER_PASSCODE) &&
-        constantTimeEqual(targetCode, process.env.ADMIN_VOLUNTEER_PASSCODE!))
-    ) {
+    if (volunteerCode && constantTimeEqual(targetCode, volunteerCode)) {
       return { authenticated: true, role: "volunteer", authMethod: "volunteer" };
     }
   }
@@ -268,32 +263,23 @@ export function resolveAdminCredentials(credentials: {
     const cleanEmail = emailInput.toLowerCase();
     const cleanPass = passwordInput;
 
-    // Check dev@admin26
     if (
-      cleanEmail === DEFAULT_MASTER_PASSCODE ||
-      cleanPass === DEFAULT_MASTER_PASSCODE ||
-      (Boolean(process.env.ADMIN_MASTER_PASSCODE) &&
-        cleanPass === process.env.ADMIN_MASTER_PASSCODE)
+      masterCode &&
+      (constantTimeEqual(cleanEmail, masterCode) || constantTimeEqual(cleanPass, masterCode))
     ) {
       return { authenticated: true, role: "admin", authMethod: "master" };
     }
 
-    // Check vcet@gdg26
     if (
-      cleanEmail === DEFAULT_CORE_PASSCODE ||
-      cleanPass === DEFAULT_CORE_PASSCODE ||
-      (Boolean(process.env.ADMIN_CORE_PASSCODE) &&
-        cleanPass === process.env.ADMIN_CORE_PASSCODE)
+      coreCode &&
+      (constantTimeEqual(cleanEmail, coreCode) || constantTimeEqual(cleanPass, coreCode))
     ) {
       return { authenticated: true, role: "core", authMethod: "core" };
     }
 
-    // Check team@vcet26
     if (
-      cleanEmail === DEFAULT_VOLUNTEER_PASSCODE ||
-      cleanPass === DEFAULT_VOLUNTEER_PASSCODE ||
-      (Boolean(process.env.ADMIN_VOLUNTEER_PASSCODE) &&
-        cleanPass === process.env.ADMIN_VOLUNTEER_PASSCODE)
+      volunteerCode &&
+      (constantTimeEqual(cleanEmail, volunteerCode) || constantTimeEqual(cleanPass, volunteerCode))
     ) {
       return { authenticated: true, role: "volunteer", authMethod: "volunteer" };
     }
@@ -312,18 +298,14 @@ export function resolveAdminCredentials(credentials: {
  */
 export function verifyAdminPassword(input: string): boolean {
   if (!input) return false;
-  const target = getAdminPasscode().trim();
-  if (target && constantTimeEqual(input.trim(), target)) {
-    return true;
-  }
   const clean = input.trim();
-  if (constantTimeEqual(clean, DEFAULT_MASTER_PASSCODE)) return true;
-  if (constantTimeEqual(clean, DEFAULT_CORE_PASSCODE)) return true;
-  if (constantTimeEqual(clean, DEFAULT_VOLUNTEER_PASSCODE)) return true;
-  if (process.env.ADMIN_MASTER_PASSCODE && constantTimeEqual(clean, process.env.ADMIN_MASTER_PASSCODE)) return true;
-  if (process.env.ADMIN_CORE_PASSCODE && constantTimeEqual(clean, process.env.ADMIN_CORE_PASSCODE)) return true;
-  if (process.env.ADMIN_VOLUNTEER_PASSCODE && constantTimeEqual(clean, process.env.ADMIN_VOLUNTEER_PASSCODE)) return true;
-  return false;
+  const candidates = [
+    getAdminPasscode().trim(),
+    getMasterPasscode().trim(),
+    getCorePasscode().trim(),
+    getVolunteerPasscode().trim(),
+  ].filter(Boolean);
+  return candidates.some((expected) => constantTimeEqual(clean, expected));
 }
 
 /**
@@ -346,23 +328,17 @@ export function verifyAdminEmailPassword(emailInput: string, passwordInput: stri
     return true;
   }
 
-  // 2. Role-specific email & password
-  if (
-    (cleanEmail === DEFAULT_MASTER_PASSCODE || cleanEmail === "dev@admin26") &&
-    constantTimeEqual(cleanPassword, DEFAULT_MASTER_PASSCODE)
-  ) {
+  // 2. Role-specific passcode credentials (dev/test defaults only when non-production)
+  const masterCode = getMasterPasscode().trim();
+  if (masterCode && constantTimeEqual(cleanEmail, masterCode) && constantTimeEqual(cleanPassword, masterCode)) {
     return true;
   }
-  if (
-    (cleanEmail === DEFAULT_CORE_PASSCODE || cleanEmail === "vcet@gdg26") &&
-    constantTimeEqual(cleanPassword, DEFAULT_CORE_PASSCODE)
-  ) {
+  const coreCode = getCorePasscode().trim();
+  if (coreCode && constantTimeEqual(cleanEmail, coreCode) && constantTimeEqual(cleanPassword, coreCode)) {
     return true;
   }
-  if (
-    (cleanEmail === DEFAULT_VOLUNTEER_PASSCODE || cleanEmail === "team@vcet26") &&
-    constantTimeEqual(cleanPassword, DEFAULT_VOLUNTEER_PASSCODE)
-  ) {
+  const volunteerCode = getVolunteerPasscode().trim();
+  if (volunteerCode && constantTimeEqual(cleanEmail, volunteerCode) && constantTimeEqual(cleanPassword, volunteerCode)) {
     return true;
   }
 
@@ -498,7 +474,7 @@ export const CHECKIN_PORTAL_COOKIE_NAME = "gdg_checkin_session";
 export const DEFAULT_CHECKIN_PORTAL_PASSCODE = "gdg@checkin";
 
 export function getCheckinPortalPasscode(): string {
-  return process.env.CHECKIN_PORTAL_PASSCODE || DEFAULT_CHECKIN_PORTAL_PASSCODE;
+  return process.env.CHECKIN_PORTAL_PASSCODE || (isProductionEnv() ? "" : DEFAULT_CHECKIN_PORTAL_PASSCODE);
 }
 
 export function verifyCheckinPortalPasscode(input: string): boolean {
