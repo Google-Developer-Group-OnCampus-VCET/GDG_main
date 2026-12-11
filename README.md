@@ -1,4 +1,4 @@
-# GDG on Campus VCET — Official Web Platform
+# GDG on Campus VCET — Official Web Platform, Hello 
 
 Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS v4) platform for **Google Developer Groups on Campus VCET**, powering public chapter pages, event registrations, QR check-in, email passes, feedback, and the Admin Console.
 
