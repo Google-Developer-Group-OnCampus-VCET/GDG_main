@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import Link from "next/link";
 import type { RegistrationRecord, RegistrationStatus } from "@/types";
 import { downloadForGoogleSheets, copyForGoogleSheets, type ExportColumn } from "@/lib/sheets-export";
 
@@ -59,8 +58,6 @@ export function RegistrationsTable({ eventSlug, initialData, role = null }: Regi
   const [yearFilter, setYearFilter] = useState("all");
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [copySuccess, setCopySuccess] = useState(false);
-  const [emailingRef, setEmailingRef] = useState<string | null>(null);
-  const [mutatingRef, setMutatingRef] = useState<string | null>(null);
   const [selectedRefs, setSelectedRefs] = useState<string[]>([]);
   const [bulkReviewing, setBulkReviewing] = useState(false);
   const [notifyOnDecision, setNotifyOnDecision] = useState(true);
@@ -150,28 +147,6 @@ export function RegistrationsTable({ eventSlug, initialData, role = null }: Regi
   });
   const [savingEdit, setSavingEdit] = useState(false);
 
-  async function handleEmailPass(reg: RegistrationRecord) {
-    setEmailingRef(reg.referenceId);
-    try {
-      const res = await fetch(`/api/events/${eventSlug}/email`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "send-pass", referenceId: reg.referenceId }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setActionFeedback(`Official pass successfully emailed to ${reg.email}!`);
-      } else {
-        setActionFeedback(data.message || `Failed to email pass to ${reg.email}.`);
-      }
-    } catch {
-      setActionFeedback("Network error emailing pass.");
-    } finally {
-      setEmailingRef(null);
-      setTimeout(() => setActionFeedback(null), 3500);
-    }
-  }
-
   const totalConfirmed = paginatedResult.counts.confirmed;
   const totalPending = paginatedResult.counts.pending;
   const totalWaitlisted = paginatedResult.counts.waitlisted;
@@ -183,18 +158,6 @@ export function RegistrationsTable({ eventSlug, initialData, role = null }: Regi
   const paginated = registrations;
 
   const totalPages = paginatedResult.totalPages;
-
-  const checkedInCount = registrations.filter(
-    (r) => (!r.status || r.status === "confirmed") && (r.checkedIn || (r.checkedInDays && r.checkedInDays.length > 0))
-  ).length;
-  const fourDayCompleters = registrations.filter(
-    (r) =>
-      (!r.status || r.status === "confirmed") &&
-      r.checkedInDays?.includes(1) &&
-      r.checkedInDays?.includes(2) &&
-      r.checkedInDays?.includes(3) &&
-      r.checkedInDays?.includes(4)
-  ).length;
 
   const exportColumns: ExportColumn<RegistrationRecord>[] = [
     { key: "referenceId", label: "Pass Reference ID" },
@@ -307,103 +270,6 @@ export function RegistrationsTable({ eventSlug, initialData, role = null }: Regi
     }
   }
 
-  async function handleToggleCheckIn(reg: RegistrationRecord, day?: number) {
-    const existingDays = reg.checkedInDays || (reg.checkedIn ? [1] : []);
-    const targetDay = day ?? ([1, 2, 3, 4].find((d) => !existingDays.includes(d)) || 1);
-
-    if (existingDays.includes(targetDay)) {
-      setActionFeedback(`${reg.fullName} is already checked in for Day ${targetDay}.`);
-      setTimeout(() => setActionFeedback(null), 3000);
-      return;
-    }
-
-    try {
-      const res = await fetch(`/api/events/${eventSlug}/check-in`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ referenceId: reg.referenceId, day: targetDay }),
-      });
-
-      const data = await res.json();
-
-      if (res.ok && data.success) {
-        const updatedDays = Array.from(new Set([...existingDays, targetDay])).sort((a, b) => a - b);
-        const updatedCheckIns = {
-          ...(reg.checkIns || {}),
-          [targetDay]: data.registration?.checkIns?.[targetDay] || new Date().toLocaleString(),
-        };
-
-        setRegistrations((prev) =>
-          prev.map((item) =>
-            item.referenceId === reg.referenceId
-              ? data.registration || {
-                  ...item,
-                  checkedIn: true,
-                  checkedInAt: data.registration?.checkedInAt || item.checkedInAt,
-                  checkedInDays: updatedDays,
-                  checkIns: updatedCheckIns,
-                }
-              : item
-          )
-        );
-        setActionFeedback(`Checked in ${reg.fullName} for Day ${targetDay}! (${updatedDays.length}/4 days)`);
-        setTimeout(() => setActionFeedback(null), 3500);
-      } else {
-        setActionFeedback(data.message || `Failed to check in attendee for Day ${targetDay}.`);
-        setTimeout(() => setActionFeedback(null), 3500);
-      }
-    } catch {
-      setActionFeedback("Error processing check-in.");
-      setTimeout(() => setActionFeedback(null), 3500);
-    }
-  }
-
-  async function handleRevokeCheckIn(reg: RegistrationRecord, day: number) {
-    if (sessionRole !== "admin") return;
-    setMutatingRef(reg.referenceId);
-    try {
-      const res = await fetch(
-        `/api/events/${eventSlug}/registrations/${encodeURIComponent(reg.referenceId)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ undoCheckInDay: day }),
-        }
-      );
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setRegistrations((prev) =>
-          prev.map((item) =>
-            item.referenceId === reg.referenceId ? data.registration || item : item
-          )
-        );
-        setActionFeedback(`Revoked Day ${day} check-in for ${reg.fullName}.`);
-      } else {
-        setActionFeedback(data.message || `Failed to undo Day ${day} check-in.`);
-      }
-    } catch {
-      setActionFeedback("Error revoking check-in.");
-    } finally {
-      setMutatingRef(null);
-      setTimeout(() => setActionFeedback(null), 3500);
-    }
-  }
-
-  function openEditModal(reg: RegistrationRecord) {
-    setEditingReg(reg);
-    setEditForm({
-      fullName: reg.fullName,
-      email: reg.email,
-      phone: reg.phone,
-      college: reg.college,
-      department: reg.department,
-      yearOfStudy: reg.yearOfStudy,
-      track: reg.track || "",
-      status: reg.status,
-      notes: reg.notes || "",
-    });
-  }
-
   async function handleSaveAttendeeEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editingReg || sessionRole !== "admin") return;
@@ -474,44 +340,6 @@ export function RegistrationsTable({ eventSlug, initialData, role = null }: Regi
     }
   }
 
-  async function handleReviewDecision(
-    reg: RegistrationRecord,
-    decision: "approve" | "decline" | "waitlist"
-  ) {
-    if (sessionRole !== "admin") return;
-    setMutatingRef(reg.referenceId);
-    try {
-      const res = await fetch(
-        `/api/events/${eventSlug}/registrations/${encodeURIComponent(reg.referenceId)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            decision,
-            notify: decision === "approve" ? true : notifyOnDecision,
-          }),
-        }
-      );
-      const data = await res.json();
-      if (res.ok && data.success && data.registration) {
-        setRegistrations((prev) =>
-          prev.map((item) =>
-            item.referenceId === reg.referenceId ? data.registration : item
-          )
-        );
-        setSelectedRefs((prev) => prev.filter((id) => id !== reg.referenceId));
-        setActionFeedback(data.message || `Updated ${reg.fullName}.`);
-      } else {
-        setActionFeedback(data.message || "Failed to update approval status.");
-      }
-    } catch {
-      setActionFeedback("Error processing host decision.");
-    } finally {
-      setMutatingRef(null);
-      setTimeout(() => setActionFeedback(null), 4000);
-    }
-  }
-
   async function handleBulkReview(decision: "approve" | "decline" | "waitlist") {
     if (sessionRole !== "admin" || selectedRefs.length === 0) return;
     setBulkReviewing(true);
@@ -543,75 +371,6 @@ export function RegistrationsTable({ eventSlug, initialData, role = null }: Regi
     } finally {
       setBulkReviewing(false);
       setTimeout(() => setActionFeedback(null), 4500);
-    }
-  }
-
-  function toggleSelectRef(referenceId: string) {
-    setSelectedRefs((prev) =>
-      prev.includes(referenceId)
-        ? prev.filter((id) => id !== referenceId)
-        : [...prev, referenceId]
-    );
-  }
-
-  async function handleCancelOrDelete(
-    reg: RegistrationRecord,
-    action: "cancel" | "restore" | "hard"
-  ) {
-    if (sessionRole !== "admin") return;
-    setMutatingRef(reg.referenceId);
-    try {
-      if (action === "restore") {
-        const res = await fetch(
-          `/api/events/${eventSlug}/registrations/${encodeURIComponent(reg.referenceId)}`,
-          {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "confirmed" }),
-          }
-        );
-        const data = await res.json();
-        if (res.ok && data.success && data.registration) {
-          setRegistrations((prev) =>
-            prev.map((item) =>
-              item.referenceId === reg.referenceId ? data.registration : item
-            )
-          );
-          setActionFeedback(`Restored pass for ${reg.fullName}.`);
-        } else {
-          setActionFeedback(data.message || "Failed to restore pass.");
-        }
-      } else {
-        const res = await fetch(
-          `/api/events/${eventSlug}/registrations/${encodeURIComponent(reg.referenceId)}?mode=${action}`,
-          { method: "DELETE" }
-        );
-        const data = await res.json();
-        if (res.ok && data.success) {
-          if (action === "hard") {
-            setRegistrations((prev) =>
-              prev.filter((item) => item.referenceId !== reg.referenceId)
-            );
-            setActionFeedback(`Permanently deleted pass ${reg.referenceId}.`);
-          } else {
-            setRegistrations((prev) =>
-              prev.map((item) =>
-                item.referenceId === reg.referenceId
-                  ? { ...item, status: "cancelled" }
-                  : item
-              )
-            );
-            setActionFeedback(`Cancelled pass for ${reg.fullName}.`);
-          }
-        } else {
-          setActionFeedback(data.message || "Failed to remove pass.");
-        }
-      }
-    } catch {
-      setActionFeedback("Error updating registration status.");
-    } finally {
-      setMutatingRef(null);
-      setTimeout(() => setActionFeedback(null), 3500);
     }
   }
 
@@ -908,9 +667,6 @@ export function RegistrationsTable({ eventSlug, initialData, role = null }: Regi
             </div>
           ) : (
             paginated.map((reg) => {
-              const attendedDays = reg.checkedInDays || (reg.checkedIn ? [1] : []);
-              const nextMissingDay = [1, 2, 3, 4].find((d) => !attendedDays.includes(d));
-
               return (
                 <div key={reg.id} className="p-3.5 flex flex-col gap-2.5">
                   <div className="flex items-start justify-between gap-2">
